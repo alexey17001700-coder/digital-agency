@@ -725,6 +725,16 @@
             // Вспышка кадра при переходе — как склейка в кино.
             const flash = document.getElementById('pvFlash');
             if (flash) { flash.classList.remove('go'); void flash.offsetWidth; flash.classList.add('go'); }
+            // ПЕРЕЛИСТЫВАНИЕ (инструкция 6.0): сцена уезжает как страница книги —
+            // вправо при движении вперёд, влево при возврате. Плюс световая полоса.
+            const stageEl = document.getElementById('pvStage');
+            if (stageEl) {
+                stageEl.classList.remove('flip-next', 'flip-prev');
+                void stageEl.offsetWidth;
+                stageEl.classList.add(previewIdx >= pvFrom ? 'flip-next' : 'flip-prev');
+            }
+            const pageEl = document.getElementById('pvPage');
+            if (pageEl) { pageEl.classList.remove('go'); void pageEl.offsetWidth; pageEl.classList.add('go'); }
             // ИНСТРУКЦИЯ 3.0: лёгкая встряска плеера при склейке сцены.
             const pl = document.querySelector('#features-preview .pv-player');
             if (pl) { pl.classList.remove('shake'); void pl.offsetWidth; pl.classList.add('shake'); }
