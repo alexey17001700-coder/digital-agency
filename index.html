@@ -952,9 +952,12 @@
                 const b = document.getElementById('features-preview');
                 if (!b || !b.classList.contains('show')) return;
                 pvShow(0); pvLoop();
+                pvMusicStart();
             });
             // Управление с клавиатуры и свайпом — пока инструкция открыта.
             if (!pvKeysOn) { document.addEventListener('keydown', pvOnKey); pvKeysOn = true; }
+            // Звук в браузере включается только после касания — ловим первое.
+            if (!pvAudioOn) { document.addEventListener('pointerdown', pvAudioUnlock); pvAudioOn = true; }
             if (!pvSwipeOn) {
                 let tx = 0, ty = 0;
                 box.addEventListener('touchstart', (e) => {
