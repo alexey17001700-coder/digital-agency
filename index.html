@@ -591,8 +591,20 @@
                 // Иконка живёт внутри вращающегося светового кольца (.pv-ring),
                 // цвет кольца и свечения берётся из accent сцены.
                 // .pv-ghost — призрачный номер главы за иконкой.
+                // ИНСТРУКЦИЯ 4.0: стили макетов Штаба впрыскиваем один раз.
+                if (!document.getElementById('pvArtCss')) {
+                    const artCss = document.createElement('style');
+                    artCss.id = 'pvArtCss';
+                    artCss.textContent = PV_ART_CSS;
+                    document.head.appendChild(artCss);
+                }
+                // Если у сцены есть макет (art) — показываем МАКЕТ элемента Штаба
+                // вместо иконки в кольце. Иконка остаётся запасным вариантом.
+                const art = c.art
+                    ? '<div class="pv-art">' + c.art + '</div>'
+                    : '<div class="pv-ring"><div class="pv-icon">' + c.icon + '</div></div>';
                 sc.innerHTML = '<div class="pv-ghost">' + String(idx + 1).padStart(2, '0') + '</div>' +
-                    '<div class="pv-ring"><div class="pv-icon">' + c.icon + '</div></div>' +
+                    art +
                     '<div class="pv-name">' + letters + '</div>' +
                     '<div class="pv-text">' + c.text + '</div>' +
                     '<div class="pv-tag">' + c.tag + '</div>';
