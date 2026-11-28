@@ -460,17 +460,115 @@
            «озвучка»-субтитр, который печатается по буквам. Сверху —
            сегментный таймлайн (как в сторис), снизу — кнопки ⏮ ⏸ ⏭
            и счётчик времени. Сцены листаются сами, пауза — по кнопке. */
+        /* ИНСТРУКЦИЯ 4.0 «ЖИВЫЕ КАДРЫ ШТАБА»
+           Босс: «сделай в формате якобы видео со сменой кадров и показом
+           элементов Штаба — как идёт переписка с Zveno, как выполняют задачу,
+           и покажи 3D-офис». Поэтому каждая сцена — не иконка, а МАКЕТ
+           настоящего элемента Штаба (art). Стили макетов лежат в PV_ART_CSS
+           и впрыскиваются из JS — старый блок <style> не тронут. */
         const PREVIEW_CARDS = [
-            { icon: '💬', name: 'АРХИТЕКТОР', accent: '#00e5ff', text: 'Ставлю задачи словами — Архитектор пишет код, правит файлы и собирает приложения прямо в чате.', tag: 'ЯДРО', narr: 'Просто скажи, что нужно сделать. Архитектор сам напишет код и внедрит его в проект.' },
-            { icon: '🅰️', name: 'ZVENO', accent: '#00e5ff', text: 'Основной канал Архитектора. Держит контекст, помнит историю проекта и ведёт его от идеи до релиза.', tag: 'ONLINE', narr: 'Канал Zveno держит контекст и ведёт проект от идеи до релиза.' },
-            { icon: '🟣', name: 'GIGACHAT', accent: '#7B61FF', text: 'Вторая модель, включается отдельно. В режиме «Дуэт» две модели спорят и выдают лучшее решение.', tag: 'ДУЭТ', narr: 'Включи «Дуэт» — и две модели обсудят задачу прямо в чате, прежде чем начать работу.' },
-            { icon: '🏢', name: '3D ОФИС', accent: '#ffd700', text: 'Живой офис с агентами. Видно, кто чем занят, можно зайти внутрь и посмотреть.', tag: '3D', narr: 'Загляни в 3D-офис: видно, кто из агентов чем занят прямо сейчас.' },
-            { icon: '🗣️', name: 'ГОЛОСА', accent: '#00ff88', text: 'Агенты говорят вслух. Своя лаборатория голосов — подбери тембр каждому агенту.', tag: 'TTS', narr: 'Агенты умеют говорить вслух. В лаборатории голосов подбери тембр каждому.' },
-            { icon: '📎', name: 'ФОТО И ФАЙЛЫ', accent: '#ff9f43', text: 'Пришли фото или документ — Штаб разберёт, опишет и сразу сделает работу.', tag: 'ВВОД', narr: 'Пришли фото или файл — Штаб разберёт его и сразу возьмётся за работу.' },
-            { icon: '🛠️', name: 'ИНСТРУМЕНТЫ', accent: '#00e5ff', text: 'GitHub, погода, поиск в сети, картинки — всё под рукой у Архитектора.', tag: 'TOOLS', narr: 'GitHub, погода, поиск в сети и картинки — всё под рукой у Архитектора.' },
-            { icon: '🚑', name: 'РЕМОНТ СЕРВЕРА', accent: '#ff0055', text: 'Сервер упал? Пошаговая инструкция поднимет Штаб и Чат за пару минут.', tag: '24/7', narr: 'Если сервер упал — пошаговая инструкция поднимет Штаб и Чат за пару минут.' }
+            { icon: '📡', name: 'ШТАБ', accent: '#00e5ff', tag: 'ЯДРО',
+              text: 'Твой рабочий центр: чат с Архитектором, агенты, офис и все инструменты на одном экране.',
+              narr: 'Это Штаб. Здесь ты ставишь задачу словами — и Архитектор берётся за работу.',
+              art: '<div class="pv-mock"><div class="pv-mock-top"><span class="pv-dot g"></span><span class="pv-dot y"></span><span class="pv-dot b"></span><span class="pv-mock-title">ШТАБ · БРОНЯ</span></div><div class="pv-mock-body"><div class="pv-mock-line w90"></div><div class="pv-mock-line w70"></div><div class="pv-mock-line w50"></div></div><div class="pv-mock-input"><span>Написать задачу...</span><b>➤</b></div></div>' },
+            { icon: '🅰️', name: 'ПЕРЕПИСКА С ZVENO', accent: '#00e5ff', tag: 'ДИАЛОГ',
+              text: 'Пишешь задачу обычными словами — Zveno отвечает, что понял, и сразу берётся за файлы.',
+              narr: 'Пишешь задачу как есть. Zveno отвечает «Понял, Босс» и сразу читает нужные файлы.',
+              art: '<div class="pv-chat"><div class="pv-bub boss">Сделай кнопку «Ремонт сервера»</div><div class="pv-bub zveno">Понял, Босс. Читаю app.html и ui.js…</div><div class="pv-bub zveno typing"><i></i><i></i><i></i></div><div class="pv-bub zveno ok">Готово: кнопка в панели ⚙️</div></div>' },
+            { icon: '🛠️', name: 'ВЫПОЛНЕНИЕ ЗАДАЧИ', accent: '#00ff88', tag: 'TOOLS',
+              text: 'Архитектор сам читает файлы, правит код, поднимает версию и отчитывается по факту.',
+              narr: 'Вот как идёт работа: читает файл, правит код, поднимает версию — и только потом отчёт.',
+              art: '<div class="pv-tools"><div class="pv-tool"><span class="pv-tool-ic">📖</span><span class="pv-tool-t">read_file · app.html</span><b class="pv-tool-ok">✅</b></div><div class="pv-tool"><span class="pv-tool-ic">✏️</span><span class="pv-tool-t">replace_in_file · ui.js</span><b class="pv-tool-ok">✅</b></div><div class="pv-tool"><span class="pv-tool-ic">🧾</span><span class="pv-tool-t">shtab_version.json · build 64</span><b class="pv-tool-ok">✅</b></div><div class="pv-tool done"><span class="pv-tool-ic">🚀</span><span class="pv-tool-t">Задача выполнена</span></div></div>' },
+            { icon: '🏢', name: '3D ОФИС ШТАБА', accent: '#ffd700', tag: '3D',
+              text: 'Живой офис с агентами: видно, кто чем занят. Камера облетает комнату, можно зайти внутрь.',
+              narr: 'А это 3D-офис Штаба — живая комната, где видно, кто из агентов чем занят.',
+              art: '<div class="pv-office"><div class="pv-office-room"><div class="pv-office-wall back"></div><div class="pv-office-wall left"></div><div class="pv-office-floor"></div><div class="pv-office-desk"></div><div class="pv-agent a1">🤖</div><div class="pv-agent a2">🧠</div><div class="pv-agent a3">⚙️</div><div class="pv-agent a4">🛠️</div></div><div class="pv-office-hud">КАМЕРА · ОБЛЁТ 3D</div></div>' },
+            { icon: '🟣', name: 'GIGACHAT И ДУЭТ', accent: '#7B61FF', tag: 'ДУЭТ',
+              text: 'Вторая модель включается отдельно. В «Дуэте» две модели обсуждают задачу до начала работы.',
+              narr: 'Включи GigaChat — и в режиме «Дуэт» две модели обсудят задачу прямо в чате.',
+              art: '<div class="pv-duo"><div class="pv-duo-card z"><b>🅰️ ZVENO</b><span>боевой промпт</span></div><div class="pv-duo-vs">VS</div><div class="pv-duo-card g"><b>🟣 GIGACHAT</b><span>вторая модель</span></div></div>' },
+            { icon: '🗣️', name: 'ГОЛОСА', accent: '#00ff88', tag: 'TTS',
+              text: 'Агенты говорят вслух. В лаборатории голосов подбери тембр каждому агенту.',
+              narr: 'Агенты умеют говорить вслух — в лаборатории голосов подбери тембр каждому.',
+              art: '<div class="pv-voice"><div class="pv-voice-mic">🗣️</div><div class="pv-voice-wave"><i></i><i></i><i></i><i></i><i></i><i></i><i></i><i></i><i></i><i></i><i></i><i></i></div></div>' },
+            { icon: '📎', name: 'ФОТО И ФАЙЛЫ', accent: '#ff9f43', tag: 'ВВОД',
+              text: 'Пришли фото или документ — Штаб разберёт, опишет и сразу сделает работу.',
+              narr: 'Пришли фото или файл — Штаб разберёт его и сразу возьмётся за работу.',
+              art: '<div class="pv-files"><div class="pv-file">📎 фото</div><div class="pv-file">📄 файл</div><div class="pv-file">🎤 голос</div></div>' },
+            { icon: '🚑', name: 'РЕМОНТ СЕРВЕРА', accent: '#ff0055', tag: '24/7',
+              text: 'Сервер упал? Пошаговая инструкция поднимет Штаб, Чат и Caddy за пару минут.',
+              narr: 'Если сервер упал — пошаговая инструкция поднимет Штаб, Чат и Caddy за пару минут.',
+              art: '<div class="pv-term"><div class="pv-term-line"><b>$</b> bash /root/status.sh</div><div class="pv-term-line"><b>$</b> deno run main.ts</div><div class="pv-term-line ok">✅ Штаб :8000 · Чат :8001 · Caddy :8443</div></div>' }
         ];
-        const PV_DUR = 6500;   // сколько миллисекунд держится одна сцена
+        const PV_DUR = 7500;   // сколько миллисекунд держится одна сцена
+
+        /* Стили макетов Штаба для инструкции 4.0. Впрыскиваются из JS один раз
+           (pvInjectArtCss), чтобы не трогать старый блок <style> в <head>. */
+        const PV_ART_CSS = `
+.pv-art { width: 100%; max-width: 330px; margin: 2px 0 0; }
+.pv-mock { background: #0b0f12; border: 1px solid #1f2c33; border-radius: 12px; overflow: hidden; box-shadow: 0 8px 26px rgba(0,0,0,.6); }
+.pv-mock-top { display: flex; align-items: center; gap: 6px; padding: 7px 10px; background: #101619; border-bottom: 1px solid #1f2c33; }
+.pv-dot { width: 8px; height: 8px; border-radius: 50%; }
+.pv-dot.g { background: #00ff88; } .pv-dot.y { background: #ffd700; } .pv-dot.b { background: #00e5ff; }
+.pv-mock-title { margin-left: auto; font: 10px monospace; color: #00e5ff; letter-spacing: 1px; }
+.pv-mock-body { padding: 12px 12px 6px; display: flex; flex-direction: column; gap: 8px; }
+.pv-mock-line { height: 8px; border-radius: 5px; background: linear-gradient(90deg, #1d2a31, #162025); animation: pvLine 2.2s infinite ease-in-out; }
+.pv-mock-line.w90 { width: 90%; } .pv-mock-line.w70 { width: 70%; } .pv-mock-line.w50 { width: 50%; }
+@keyframes pvLine { 0%, 100% { opacity: .45; } 50% { opacity: 1; } }
+.pv-mock-input { display: flex; align-items: center; gap: 8px; margin: 6px 10px 10px; padding: 8px 10px; background: #141414; border: 1px solid #2a3a42; border-radius: 20px; font-size: 11px; color: #7d8b95; }
+.pv-mock-input b { margin-left: auto; color: #00e5ff; }
+.pv-chat { display: flex; flex-direction: column; gap: 7px; width: 100%; max-width: 320px; }
+.pv-bub { max-width: 88%; padding: 8px 11px; border-radius: 12px; font-size: 11.5px; line-height: 1.4; text-align: left; animation: pvBubIn .55s both cubic-bezier(.2,.9,.25,1); }
+.pv-bub.boss { align-self: flex-end; background: #123039; border: 1px solid #1d5a6b; color: #cdeff8; border-bottom-right-radius: 3px; animation-delay: .1s; }
+.pv-bub.zveno { align-self: flex-start; background: #101820; border: 1px solid #1f3a4a; color: #a9c6d4; border-bottom-left-radius: 3px; animation-delay: .9s; }
+.pv-bub.zveno.ok { border-color: rgba(0,255,136,.45); color: #b6ffd8; animation-delay: 2.5s; }
+.pv-bub.typing { display: flex; gap: 4px; align-items: center; animation-delay: 1.7s; }
+.pv-bub.typing i { width: 6px; height: 6px; border-radius: 50%; background: #00e5ff; animation: pvJump 1s infinite; }
+.pv-bub.typing i:nth-child(2) { animation-delay: .15s; } .pv-bub.typing i:nth-child(3) { animation-delay: .3s; }
+@keyframes pvBubIn { from { opacity: 0; transform: translateY(10px) scale(.96); } to { opacity: 1; transform: none; } }
+@keyframes pvJump { 0%, 100% { transform: translateY(0); opacity: .4; } 50% { transform: translateY(-5px); opacity: 1; } }
+.pv-tools { display: flex; flex-direction: column; gap: 6px; width: 100%; max-width: 320px; }
+.pv-tool { display: flex; align-items: center; gap: 8px; padding: 7px 10px; background: #0d1418; border: 1px solid #1e2c34; border-radius: 9px; font: 11px monospace; color: #9fb6c2; animation: pvToolIn .5s both; }
+.pv-tool:nth-child(1) { animation-delay: .1s; } .pv-tool:nth-child(2) { animation-delay: .8s; } .pv-tool:nth-child(3) { animation-delay: 1.5s; } .pv-tool:nth-child(4) { animation-delay: 2.2s; }
+.pv-tool-ic { font-size: 13px; }
+.pv-tool-t { text-align: left; flex: 1; }
+.pv-tool-ok { color: #00ff88; }
+.pv-tool.done { border-color: rgba(0,255,136,.4); color: #b6ffd8; background: #0b1a13; }
+@keyframes pvToolIn { from { opacity: 0; transform: translateX(-14px); } to { opacity: 1; transform: none; } }
+.pv-office { position: relative; width: 100%; max-width: 330px; height: 168px; perspective: 640px; perspective-origin: 50% 40%; }
+.pv-office-room { position: absolute; inset: 0; transform-style: preserve-3d; animation: pvCam 9s infinite ease-in-out; }
+@keyframes pvCam { 0%, 100% { transform: rotateX(6deg) rotateY(-16deg); } 50% { transform: rotateX(6deg) rotateY(16deg); } }
+.pv-office-floor { position: absolute; left: -40%; right: -40%; bottom: 6px; height: 130px; transform: rotateX(74deg); transform-origin: bottom center; background-image: linear-gradient(rgba(0,229,255,.35) 1px, transparent 1px), linear-gradient(90deg, rgba(0,229,255,.35) 1px, transparent 1px); background-size: 34px 26px; animation: pvFloorRun 2.4s linear infinite; -webkit-mask-image: linear-gradient(transparent, #000 40%); mask-image: linear-gradient(transparent, #000 40%); }
+@keyframes pvFloorRun { from { background-position: 0 0; } to { background-position: 0 26px; } }
+.pv-office-wall { position: absolute; background: linear-gradient(180deg, #0e1a20, #0a1116); border: 1px solid #1b2c34; }
+.pv-office-wall.back { left: 12%; right: 12%; top: 12px; height: 92px; transform: translateZ(-70px); }
+.pv-office-wall.left { left: 6%; top: 18px; width: 60px; height: 96px; transform: rotateY(58deg) translateZ(-30px); }
+.pv-office-desk { position: absolute; left: 50%; bottom: 34px; width: 120px; height: 34px; margin-left: -60px; transform: rotateX(70deg); background: linear-gradient(180deg, #16323c, #0d1c22); border: 1px solid #1f4a58; border-radius: 4px; }
+.pv-agent { position: absolute; width: 34px; height: 34px; margin: -17px 0 0 -17px; border-radius: 50%; background: #0d1a20; border: 1px solid rgba(0,229,255,.4); display: flex; align-items: center; justify-content: center; font-size: 16px; box-shadow: 0 0 16px rgba(0,229,255,.35); animation: pvAgentFloat 3s infinite ease-in-out; }
+.pv-agent.a1 { left: 30%; bottom: 44px; } .pv-agent.a2 { left: 62%; bottom: 52px; animation-delay: .4s; }
+.pv-agent.a3 { left: 46%; bottom: 78px; animation-delay: .8s; } .pv-agent.a4 { left: 74%; bottom: 34px; animation-delay: 1.2s; }
+@keyframes pvAgentFloat { 0%, 100% { transform: translateY(0); } 50% { transform: translateY(-7px); } }
+.pv-office-hud { position: absolute; left: 8px; bottom: 6px; font: 9px monospace; letter-spacing: 1.5px; color: #00e5ff; border: 1px solid rgba(0,229,255,.27); border-radius: 12px; padding: 2px 8px; background: rgba(0,0,0,.5); }
+.pv-duo { display: flex; align-items: center; gap: 10px; }
+.pv-duo-card { padding: 10px 12px; border-radius: 10px; background: #0d1418; border: 1px solid #1e2c34; display: flex; flex-direction: column; gap: 3px; font-size: 11px; color: #9fb6c2; }
+.pv-duo-card b { font-size: 12px; }
+.pv-duo-card.z { border-color: rgba(0,229,255,.4); } .pv-duo-card.z b { color: #00e5ff; }
+.pv-duo-card.g { border-color: rgba(123,97,255,.4); } .pv-duo-card.g b { color: #b9a8ff; }
+.pv-duo-vs { font: bold 12px monospace; color: #ffd700; animation: pvPulse 1.6s infinite; }
+.pv-voice { display: flex; align-items: center; gap: 12px; }
+.pv-voice-mic { font-size: 34px; animation: pvPulse 1.6s infinite; }
+.pv-voice-wave { display: flex; align-items: center; gap: 3px; height: 40px; }
+.pv-voice-wave i { width: 3px; height: 20%; border-radius: 2px; background: linear-gradient(180deg, #00ff88, #00e5ff); animation: pvViz .8s infinite ease-in-out; }
+.pv-voice-wave i:nth-child(2n) { animation-duration: 1.1s; } .pv-voice-wave i:nth-child(3n) { animation-duration: .65s; }
+.pv-files { display: flex; gap: 10px; }
+.pv-file { padding: 12px 14px; border-radius: 12px; background: #0d1418; border: 1px solid #1e2c34; font-size: 12px; color: #c9d6e2; animation: pvPulse 2.2s infinite; }
+.pv-file:nth-child(2) { animation-delay: .25s; } .pv-file:nth-child(3) { animation-delay: .5s; }
+.pv-term { width: 100%; max-width: 320px; background: #000; border: 1px solid #1e2c34; border-radius: 10px; padding: 10px; font: 11px monospace; text-align: left; }
+.pv-term-line { color: #00ff88; margin-bottom: 5px; animation: pvToolIn .5s both; }
+.pv-term-line b { color: #00e5ff; }
+.pv-term-line:nth-child(2) { animation-delay: .7s; } .pv-term-line:nth-child(3) { animation-delay: 1.4s; }
+.pv-term-line.ok { color: #ffd700; }
+`;
         let previewBuilt = false, previewIdx = 0, previewMatrix = null, previewShown = false;
         let pvPlaying = true, pvElapsed = 0, pvTick = null, pvTypeTimer = null, pvHideTimer = null;
         let pvKeysOn = false, pvSwipeOn = false;
