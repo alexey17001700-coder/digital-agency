@@ -580,6 +580,23 @@
 .pv-term-line b { color: #00e5ff; }
 .pv-term-line:nth-child(2) { animation-delay: .7s; } .pv-term-line:nth-child(3) { animation-delay: 1.4s; }
 .pv-term-line.ok { color: #ffd700; }
+/* --- КАДРЫ «НЕДОЧЁТ» И «ПАНЕЛЬ КНОПОК» (инструкция 5.0) ---
+   Красный пузырь = агент отчитался, а работы не было. Жёлтый = предупреждение.
+   .lie — «ложный успех»: зелёная рамка, но с красной перечёркивающей линией. */
+.pv-bub.err { align-self: flex-start; background: #2a0d13; border: 1px solid rgba(255,0,85,.55); color: #ffb3c4; border-bottom-left-radius: 3px; animation-delay: 2s; }
+.pv-bub.warn { align-self: flex-start; background: #2a2409; border: 1px solid rgba(255,215,0,.5); color: #ffe98a; border-bottom-left-radius: 3px; animation-delay: 2.7s; }
+.pv-bub.ok.lie { position: relative; animation-delay: 1.4s; }
+.pv-bub.ok.lie::after { content: ''; position: absolute; left: 8px; right: 8px; top: 50%; height: 1.5px; background: #ff0055; transform: rotate(-4deg); opacity: .85; }
+.pv-chips { display: flex; flex-wrap: wrap; gap: 7px; justify-content: center; max-width: 330px; }
+.pv-chips span { font: 11px monospace; color: #c9d6e2; border: 1px solid rgba(0,229,255,.4); background: #0d1418; border-radius: 14px; padding: 6px 10px; animation: pvChipIn .5s both cubic-bezier(.2,.9,.25,1); }
+@keyframes pvChipIn { from { opacity: 0; transform: translateY(10px) scale(.9); } to { opacity: 1; transform: none; } }
+.pv-chips span:nth-child(1) { animation-delay: .1s; } .pv-chips span:nth-child(2) { animation-delay: .25s; }
+.pv-chips span:nth-child(3) { animation-delay: .4s; } .pv-chips span:nth-child(4) { animation-delay: .55s; }
+.pv-chips span:nth-child(5) { animation-delay: .7s; } .pv-chips span:nth-child(6) { animation-delay: .85s; }
+.pv-chips span:nth-child(7) { animation-delay: 1s; } .pv-chips span:nth-child(8) { animation-delay: 1.15s; }
+/* Подписи агентов в 3D-офисе */
+.pv-agent-tag { position: absolute; font: 9px monospace; color: #8fd9ea; background: rgba(0,0,0,.62); border: 1px solid rgba(0,229,255,.3); border-radius: 10px; padding: 1px 6px; transform: translate(-50%, -28px); animation: pvTagFloat 3s infinite ease-in-out; }
+@keyframes pvTagFloat { 0%, 100% { opacity: .75; } 50% { opacity: 1; } }
 `;
         let previewBuilt = false, previewIdx = 0, previewMatrix = null, previewShown = false;
         let pvPlaying = true, pvElapsed = 0, pvTick = null, pvTypeTimer = null, pvHideTimer = null;
