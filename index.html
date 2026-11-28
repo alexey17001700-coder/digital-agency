@@ -707,6 +707,7 @@
         }
 
         function pvShow(i, keepPlaying) {
+            const pvFrom = previewIdx;
             previewIdx = (i + PREVIEW_CARDS.length) % PREVIEW_CARDS.length;
             pvElapsed = 0;
             const card = PREVIEW_CARDS[previewIdx];
