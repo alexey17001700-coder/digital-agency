@@ -192,6 +192,22 @@
         .pv-player { background: radial-gradient(circle at 50% 0%, rgba(0,229,255,0.05), transparent 62%); }
         .pv-player.shake { animation: pvShake 0.4s ease; }
         @keyframes pvShake { 0%, 100% { transform: translateX(0); } 25% { transform: translateX(-4px); } 75% { transform: translateX(4px); } }
+
+        /* === ИНСТРУКЦИЯ 6.0 «ПЕРЕЛИСТЫВАНИЕ + САУНДТРЕК» ===
+           Босс: «смена кадров чтобы была перелистыванием» и «подгрузи эпичную музыку».
+           Добавлено ПОВЕРХ версии 5.0, старые правила не тронуты. Новое:
+           сцены листаются как страницы книги (3D-разворот + уезд в сторону),
+           поверх летит световая полоса-перелистывание, кнопка 🎵 включает
+           эпичный саундтрек (Web Audio — трек синтезируется в браузере, файл не нужен). */
+        .pv-stage.flip-next { animation: pvFlipNext 0.75s cubic-bezier(0.2, 0.9, 0.25, 1); }
+        @keyframes pvFlipNext { from { opacity: 0; transform: perspective(1000px) rotateY(-38deg) translateX(70px) scale(0.92); filter: blur(7px); } to { opacity: 1; transform: none; filter: blur(0); } }
+        .pv-stage.flip-prev { animation: pvFlipPrev 0.75s cubic-bezier(0.2, 0.9, 0.25, 1); }
+        @keyframes pvFlipPrev { from { opacity: 0; transform: perspective(1000px) rotateY(38deg) translateX(-70px) scale(0.92); filter: blur(7px); } to { opacity: 1; transform: none; filter: blur(0); } }
+        .pv-page { position: absolute; inset: 0; z-index: 4; pointer-events: none; opacity: 0; background: linear-gradient(100deg, transparent 30%, rgba(255,255,255,0.5) 50%, transparent 70%); }
+        .pv-page.go { animation: pvPage 0.75s ease; }
+        @keyframes pvPage { 0% { opacity: 0; transform: translateX(-100%) skewX(-12deg); } 40% { opacity: 0.85; } 100% { opacity: 0; transform: translateX(100%) skewX(-12deg); } }
+        .pv-music { font-size: 13px; cursor: pointer; border: 1px solid #333; border-radius: 20px; padding: 4px 10px; background: rgba(20,20,20,0.8); color: #00ff88; }
+        .pv-music.off { color: #8b98a5; border-color: #2a2a2a; }
     </style>
 </head>
 <body>
