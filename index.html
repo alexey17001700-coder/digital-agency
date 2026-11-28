@@ -616,7 +616,110 @@
 `;
         let previewBuilt = false, previewIdx = 0, previewMatrix = null, previewShown = false;
         let pvPlaying = true, pvElapsed = 0, pvTick = null, pvTypeTimer = null, pvHideTimer = null;
-        let pvKeysOn = false, pvSwipeOn = false;
+        let pvKeysOn = false, pvSwipeOn = false, pvAudioOn = false;
+
+        /* === ЭПИЧНЫЙ САУНДТРЕК ИНСТРУКЦИИ (Web Audio, без файла) ===
+           Босс: «подгрузи эпичную музыку». Внешний файл не нужен и из интернета
+           ничего не тянется — трек синтезируется прямо в браузере: аккордовый
+           пад, низкий бас, бочка и хэты. Аккорды идут по кругу, такт = 2 с.
+           Кнопка 🎵 в шапке плеера включает и выключает звук. */
+        let pvAudio = null, pvMusicGain = null, pvMusicOn = true, pvMusicTimer = null, pvMusicStep = 0;
+        const PV_CHORDS = [
+            [110.00, 164.81, 220.00, 277.18],
+            [98.00, 146.83, 196.00, 246.94],
+            [87.31, 130.81, 174.61, 220.00],
+            [123.47, 185.00, 246.94, 311.13]
+        ];
+        function pvMusicInit() {
+            if (pvAudio) return pvAudio;
+            try { pvAudio = new (window.AudioContext || window.webkitAudioContext)(); } catch (e) { pvAudio = null; return null; }
+            pvMusicGain = pvAudio.createGain();
+            pvMusicGain.gain.value = 0.0001;
+            pvMusicGain.connect(pvAudio.destination);
+            return pvAudio;
+        }
+        function pvTone(freq, at, dur, type, vol) {
+            if (!pvAudio || !pvMusicGain) return;
+            const o = pvAudio.createOscillator(), g = pvAudio.createGain();
+            o.type = type || 'sine';
+            o.frequency.value = freq;
+            g.gain.setValueAtTime(0.0001, at);
+            g.gain.linearRampToValueAtTime(vol, at + 0.08);
+            g.gain.exponentialRampToValueAtTime(0.0008, at + dur);
+            o.connect(g); g.connect(pvMusicGain);
+            o.start(at); o.stop(at + dur + 0.06);
+        }
+        function pvNoise(at, dur, vol) {
+            if (!pvAudio || !pvMusicGain) return;
+            const len = Math.max(1, Math.floor(pvAudio.sampleRate * dur));
+            const buf = pvAudio.createBuffer(1, len, pvAudio.sampleRate);
+            const d = buf.getChannelData(0);
+            for (let i = 0; i < len; i++) d[i] = (Math.random() * 2 - 1) * (1 - i / len);
+            const s = pvAudio.createBufferSource(); s.buffer = buf;
+            const f = pvAudio.createBiquadFilter(); f.type = 'highpass'; f.frequency.value = 6500;
+            const g = pvAudio.createGain(); g.gain.value = vol;
+            s.connect(f); f.connect(g); g.connect(pvMusicGain);
+            s.start(at);
+        }
+        function pvKick(at, vol) {
+            if (!pvAudio || !pvMusicGain) return;
+            const o = pvAudio.createOscillator(), g = pvAudio.createGain();
+            o.type = 'sine';
+            o.frequency.setValueAtTime(150, at);
+            o.frequency.exponentialRampToValueAtTime(42, at + 0.17);
+            g.gain.setValueAtTime(vol, at);
+            g.gain.exponentialRampToValueAtTime(0.001, at + 0.3);
+            o.connect(g); g.connect(pvMusicGain);
+            o.start(at); o.stop(at + 0.32);
+        }
+        function pvMusicBar() {
+            if (!pvAudio || !pvMusicOn) return;
+            const t = pvAudio.currentTime + 0.06;
+            const ch = PV_CHORDS[pvMusicStep % PV_CHORDS.length];
+            ch.forEach((f, i) => pvTone(f, t, 2.2, i === 0 ? 'triangle' : 'sine', 0.05));
+            pvTone(ch[0] / 2, t, 2.2, 'sawtooth', 0.045);       // низкий бас
+            pvTone(ch[3] * 2, t + 1.0, 1.1, 'triangle', 0.022);  // верхний голос
+            pvKick(t, 0.5); pvKick(t + 1.0, 0.4);
+            pvNoise(t + 0.5, 0.05, 0.05); pvNoise(t + 1.5, 0.05, 0.05);
+            pvNoise(t + 1.0, 0.13, 0.055);
+            pvMusicStep++;
+        }
+        function pvMusicStart() {
+            if (!pvMusicOn) return;
+            const a = pvMusicInit();
+            if (!a) return;
+            if (a.state === 'suspended') a.resume();
+            if (pvMusicGain) {
+                pvMusicGain.gain.cancelScheduledValues(a.currentTime);
+                pvMusicGain.gain.setValueAtTime(0.0001, a.currentTime);
+                pvMusicGain.gain.linearRampToValueAtTime(0.5, a.currentTime + 1.6);
+            }
+            if (pvMusicTimer) return;
+            pvMusicBar();
+            pvMusicTimer = setInterval(pvMusicBar, 2000);
+        }
+        function pvMusicStop() {
+            if (pvMusicTimer) { clearInterval(pvMusicTimer); pvMusicTimer = null; }
+            if (pvAudio && pvMusicGain) {
+                const a = pvAudio;
+                pvMusicGain.gain.cancelScheduledValues(a.currentTime);
+                pvMusicGain.gain.setValueAtTime(pvMusicGain.gain.value, a.currentTime);
+                pvMusicGain.gain.linearRampToValueAtTime(0.0001, a.currentTime + 0.5);
+            }
+        }
+        function pvMusicToggle() {
+            pvMusicOn = !pvMusicOn;
+            const b = document.getElementById('pvMusic');
+            if (b) { b.textContent = pvMusicOn ? '🎵' : '🔇'; b.classList.toggle('off', !pvMusicOn); }
+            if (pvMusicOn) pvMusicStart(); else pvMusicStop();
+        }
+        // Браузер не даёт играть звук без касания — включаем при первом тапе.
+        function pvAudioUnlock() {
+            const a = pvMusicInit();
+            if (a && a.state === 'suspended') a.resume();
+            const b = document.getElementById('features-preview');
+            if (pvMusicOn && b && b.classList.contains('show') && !pvMusicTimer) pvMusicStart();
+        }
 
         function buildFeaturesPreview() {
             if (previewBuilt) return;
