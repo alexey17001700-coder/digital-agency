@@ -575,7 +575,7 @@ const TOOLS = [
         type: "function",
         function: {
             name: "delete_github_repo",
-            description: "Удаляет репозиторий с GitHub. ТРЕБУЕТ кодовое слово Босса (password). ЗАПРЕЩЕНО удалять digital-agency (Штаб) и window_calc.",
+            description: "Удаляет репозиторий с GitHub. ЗАПРЕЩЕНО удалять digital-agency (Штаб) и window_calc.",
             parameters: {
                 type: "object",
                 properties: {
