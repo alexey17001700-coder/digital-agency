@@ -170,7 +170,7 @@ const MAX_TOOL_RESULT = 200000;
 const ZVENO_LOG = Deno.env.get("ZVENO_LOG") || "/root/zveno.log";
 const ZVENO_LOG_MAX = 2 * 1024 * 1024; // 2 МБ — потом обнуляем
 function zlog(msg: string) {
-    const line = `[${new Date().toISOString()}] ${msg}\n`;
+    const line = `[${new Date().toISOString()}] ${msg}\n]`;
     try {
         try {
             const st = Deno.statSync(ZVENO_LOG);
