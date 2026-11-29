@@ -473,7 +473,7 @@ async function scanRepoFiles() {
     }
     return json({ success: true, scanned: files.length, issues });
  }
-}
+
 // =========================================
 // ОПИСАНИЕ ИНСТРУМЕНТОВ (TOOL CALLING)
 // =========================================
