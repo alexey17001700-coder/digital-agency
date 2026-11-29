@@ -469,8 +469,8 @@ async function scanRepoFiles() {
         } catch (e) {}
     }
     return json({ success: true, scanned: files.length, issues });
+ }
 }
-
 // =========================================
 // ОПИСАНИЕ ИНСТРУМЕНТОВ (TOOL CALLING)
 // =========================================
