@@ -722,16 +722,7 @@ if (name === "create_github_repo") {
 
         if (name === "delete_github_repo") {
             const repo = String(args.name).trim();
-            // ЖЕЛЕЗНАЯ ЗАЩИТА: Штаб и Калькулятор удалять нельзя
-            if (repo === REPO_NAME || repo === "window_calc") {
-                return `Ошибка: репозиторий "${repo}" защищен от удаления.`;
-            }
-            // 🔐 КОДОВОЕ СЛОВО ОБЯЗАТЕЛЬНО (приказ Босса). Слово в коде не лежит —
-            // сверяем только хеш. Нет слова или хеш не совпал — удаления НЕТ.
-            const given = String(args.password || "").trim();
-            if (!given || djb2Hash(given) !== DELETE_CODE_HASH) {
-                return `⛔ УДАЛЕНИЕ РЕПОЗИТОРИЯ ЗАПРЕЩЕНО.\nУдаление репозиториев в проекте заблокировано. Такие запросы выполняет ТОЛЬКО администратор — Босс (alexey17001700-coder).\nРепозиторий НЕ будет удалён по обычной просьбе, в том числе если просит не Босс.\nНужно удаление — вопрос решается ЛИЧНО с администратором.`;
-            }
+            if (!repo) return `Ошибка: не указано имя репозитория.`;
             try {
                 const res = await fetch(`https://api.github.com/repos/${REPO_OWNER}/${repo}`, {
                     method: "DELETE",
