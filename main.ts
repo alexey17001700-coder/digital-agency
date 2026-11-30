@@ -443,14 +443,35 @@ async function handleBackup(body: any) {
 }
 
 function stripCodeNoise(src: string): string {
+    /* БЫЛ БАГ: regex-литералы не вырезались, поэтому `/{/g` считался за
+       открывающую скобку → ложные «сломанные файлы» в проверке скобок.
+       Теперь regex-литерал (/.../flags) вырезается по эвристике: он начинается
+       там, где перед «/» стоит оператор/разделитель, а не значение. */
     let out = "";
     let i = 0;
     const n = src.length;
+    let prevSig = "";
     while (i < n) {
         const c = src[i];
         const next = src[i + 1];
         if (c === "/" && next === "/") { while (i < n && src[i] !== "\n") i++; continue; }
         if (c === "/" && next === "*") { i += 2; while (i < n && !(src[i] === "*" && src[i + 1] === "/")) i++; i += 2; continue; }
+        if (c === "/" && (prevSig === "" || "=(,:[!&|?{};+-*%<>~^".includes(prevSig))) {
+            i++;
+            let inClass = false;
+            while (i < n) {
+                const rc = src[i];
+                if (rc === "\\") { i += 2; continue; }
+                if (rc === "[") { inClass = true; i++; continue; }
+                if (rc === "]") { inClass = false; i++; continue; }
+                if (rc === "/" && !inClass) { i++; break; }
+                if (rc === "\n") break;
+                i++;
+            }
+            while (i < n && /[a-z]/i.test(src[i])) i++;
+            prevSig = "/";
+            continue;
+        }
         if (c === "'" || c === '"' || c === "`") {
             const quote = c; i++;
             while (i < n) {
@@ -458,9 +479,12 @@ function stripCodeNoise(src: string): string {
                 if (src[i] === quote) { i++; break; }
                 i++;
             }
+            prevSig = quote;
             continue;
         }
-        out += c; i++;
+        out += c;
+        if (!/\s/.test(c)) prevSig = c;
+        i++;
     }
     return out;
 }
