@@ -749,7 +749,8 @@ async function executeTool(name: string, args: any): Promise<string> {
     if (typeof args.replace !== "string") return "Ошибка: поле replace должно быть строкой.";
     if (looksLikeSecret(args.replace)) return "Ошибка: в правке найден секрет (токен) — запись отменена (защита ключа).";
     const oldCode = await getFileContent(args.path, targetRepo);
-    if (!oldCode) return `Ошибка: файл "${args.path}" не найден.`;
+    if (oldCode === null) return `Ошибка: файл "${args.path}" не найден в репозитории "${targetRepo}". Если файл лежит в другом репозитории — укажи параметр repo (например "window_calc").`;
+    if (oldCode === "") return `Ошибка: файл "${args.path}" в "${targetRepo}" пустой — правка невозможна.`;
     if (!oldCode.includes(args.search)) return `Ошибка: фрагмент для поиска не найден.`;
     const newCode = oldCode.split(args.search).join(args.replace);
     if (newCode.length > MAX_WRITE_SIZE) return `Ошибка: результат слишком большой (${newCode.length} > ${MAX_WRITE_SIZE}).`;
