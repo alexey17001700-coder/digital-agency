@@ -1968,7 +1968,11 @@ Deno.serve(async (request) => {
         /* 👁 ПРОВЕРКА ЗРЕНИЯ (кнопка «👁 Зрение»): отчёт по каналу GigaChat. */
         if (body.visionTest) {
             try {
-                const report = await runVisionTest();
+                /* БЫЛ БАГ: ключ из поля ⚙️ не передавался — тест всегда шёл серверным
+                   GIGACHAT_KEY, поэтому мёртвый ключ Босса «проходил» проверку.
+                   Теперь тест зрение гоняет ИМЕННО тем ключом, что вписан в поле. */
+                const vk = String((body.userKeys && (body.userKeys.gigachat || body.userKeys.gigachatKey)) || "").trim();
+                const report = await runVisionTest(vk);
                 return json({ success: true, answer: report });
             } catch (e: any) { return json({ success: false, error: e.message }, 500); }
         }
