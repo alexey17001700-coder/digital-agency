@@ -1573,7 +1573,7 @@ async function callDuet(messages: any[], userKeys: any, gcKey: string): Promise<
         if (si !== -1) fm[si].content = DUET_FINAL_PROMPT;
         else fm.unshift({ role: "system", content: DUET_FINAL_PROMPT });
         fm.push({ role: "user", content: `[ОБСУЖДЕНИЕ ДУЭТА — учти, но в ответе Боссу НЕ пересказывай]\n${talk()}` });
-        finalText = await callZvenoAI(fm, userKeys, true, "duet");
+        finalText = await callZvenoAI(fm, userKeys, true);
         const cm = finalText.match(/\[\[WEATHER_CARD\]\][\s\S]*?\[\[\/WEATHER_CARD\]\]/);
         if (cm) { weatherCard = cm[0]; finalText = finalText.replace(cm[0], "").trim(); }
     } catch (e: any) {
@@ -1665,7 +1665,7 @@ async function duetStepOnce(
             if (extra && extra.trim()) note += `\n\n[ДОБАВКА БОССА — обязательна к учёту]\n${extra.trim()}`;
             fm.push({ role: "user", content: note });
             zlog(`[DUET] шаг 8 — финал Zveno (добавка Босса: ${extra && extra.trim() ? "есть" : "нет"})`);
-            return await callZvenoAI(fm, userKeys, true, "duet");
+            return await callZvenoAI(fm, userKeys, true);
         }
         default:
             throw new Error(`Неизвестный шаг дуэта: ${step}`);
