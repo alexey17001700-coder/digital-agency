@@ -936,7 +936,7 @@ async function runVisionTest(userKey: string = ""): Promise<string> {
        ответил он или нет. Ключ — свой из поля ⚙️ или серверный GIGACHAT_KEY. */
     const PIXEL = "data:image/png;base64,iVBORw0KGgoAAAANSUhEUgAAAAEAAAABCAYAAAAfFcSJAAAADUlEQVR42mP8z8DwHwAFAAH/q842iQAAAABJRU5ErkJggg==";
     try {
-        const txt = await callGigaChatVision([{ role: "user", content: "Ответь одним словом: видишь картинку?" }], PIXEL, "");
+        const txt = await callGigaChatVision([{ role: "user", content: "Ответь одним словом: видишь картинку?" }], PIXEL, userKey);
         zlog(`[VISION-TEST] ✅ GigaChat: ${String(txt).slice(0, 60)}`);
         return `✅ Зрение работает: ответил 🟣 GigaChat.\n\n✅ ${GIGACHAT_MODEL} — «${String(txt).slice(0, 80)}»`;
     } catch (e: any) {
