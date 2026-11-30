@@ -2092,7 +2092,7 @@ Deno.serve(async (request) => {
                 else if (/^gigachat/i.test(reqModel)) aiText = await callGigaChatTools(msgsWithPhoto, reqModel, gcKey);
                 else aiText = await callZvenoAI(msgsWithPhoto, userKeys, true, reqModel);
             } else if (isDuetReq) {
-                // ⚡ ДУЭТ: Zveno (черновик) → GigaChat (критик и финал). Максимум 2 шага.
+                // ⚡ ДУЭТ: живой диалог по шагам (1–8). Полная цепочка — в callDuet/duetStepOnce.
                 aiText = await callDuet(body.messages, userKeys, gcKey);
             } else if (/^gigachat/i.test(reqModel)) {
                 // 🟣 GigaChat (Сбер) — ключ с сервера, инструменты ВКЛЮЧЕНЫ.
