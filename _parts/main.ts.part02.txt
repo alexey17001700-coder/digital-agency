@@ -1,0 +1,150 @@
+                wikiData.query.search.forEach((item: any) => {
+                    const cleanSnippet = item.snippet.replace(/<[^>]+>/g, "");
+                    parts.push(`- **${item.title}**: ${cleanSnippet}`);
+                });
+            }
+        } catch (e) {}
+    }
+    return parts.join("\n").trim() || "По вашему запросу ничего не найдено.";
+    }
+function weatherEmoji(desc: string): string {
+    const d = (desc || "").toLowerCase();
+    if (d.includes("rpoza") || d.includes("thunder")) return "⛈️";
+    if (d.includes("cher") || d.includes("snow") || d.includes("vetter") || d.includes("blizzard")) return "❄️";
+    if (d.includes("mzhneb") || d.includes("drizzle")) return "🌦️";
+    if (d.includes("rain")) return "🌧️";
+    if (d.includes("tuman") || d.includes("mist") || d.includes("fog") || d.includes("maka")) return "🌫️";
+    if (d.includes("oblachno") || d.includes("cloud") || d.includes("macy") || d.includes("overcast")) return "☁️";
+    if (d.includes("convev") || d.includes("scho")) return "🌤️";
+    if (d.includes("yasno") || d.includes("sunny") || d.includes("clear")) return "☀️";
+    return "🌤️";
+}
+
+async function getWeather(city: string) {
+    const url = `https://wttr.in/${encodeURIComponent(city)}?format=j1&lang=ru`;
+    const res = await fetch(url, {
+        signal: AbortSignal.timeout(30000),
+        headers: { "User-Agent": "curl/7" },
+    });
+    if (!res.ok) throw new Error(`wttr.in вернул ${res.status}`);
+    const data = await res.json();
+
+    const curr = data.current_condition?.[0];
+    if (!curr) throw new Error("wttr.in не отдал текущую погоду");
+
+    const area = data.nearest_area?.[0];
+    const placeName = area?.areaName?.[0]?.value || city;
+    const country = area?.country?.[0]?.value || "";
+
+    const temp = curr.temp_C;
+    const feels = curr.FeelsLikeC;
+    const desc = curr.lang_ru?.[0]?.value || curr.weatherDesc?.[0]?.value || "Без описания";
+    const hum = curr.humidity;
+    const wind = curr.windspeedKmh;
+    const windDir = curr.winddir16Point;
+    const press = curr.pressure;
+    const visib = curr.visibility;
+    const precip = curr.precipMM;
+    const cloud = curr.cloudcover;
+
+    const emoji = weatherEmoji(desc);
+
+    let out = `${emoji} **Погода — ${placeName}${country ? ", " + country : ""}**\n\n`;
+    out += `🌡 Температура: **${temp}°C** (ощущается как ${feels}°C)\n`;
+    out += `☁️ Состояние: ${desc}\n`;
+    out += `💨 Ветер: ${wind} км/ч, ${windDir}\n`;
+    out += `💧 Влажность: ${hum}%\n`;
+    out += `📊 Давление: ${press} гПа\n`;
+    out += `👁 Видимость: ${visib} км\n`;
+    out += `☁️ Облачность: ${cloud}%\n`;
+    if (parseFloat(precip) > 0) out += `🌧 Осадки: ${precip} мм\n`;
+
+    const cardData: any = {
+        city: placeName, country: country, temp: Number(temp), feels: Number(feels), desc: desc, emoji: emoji,
+        wind: Number(wind), dir: windDir, hum: Number(hum), press: Number(press), visib: Number(visib),
+        cloud: Number(cloud), precip: Number(precip) || 0, daily: [] as any[]
+    };
+    
+    const days = data.weather;
+    if (Array.isArray(days) && days.length) {
+        out += `\n📅 **Прогноз:**\n`;
+        const labels = ["Сегодня", "Завтра", "Послезавтра"];
+        days.slice(0, 3).forEach((d: any, i: number) => {
+            const midhour = d.hourly?.[4] || d.hourly?.[0] || {};
+            const ddesc = midhour.lang_ru?.[0]?.value || midhour.weatherDesc?.[0]?.value || "";
+            out += `${weatherEmoji(ddesc)} ${labels[i] || `День ${i + 1}`}: ${d.mintempC}...${d.maxtempC}°C, ${ddesc}\n`;
+            cardData.daily.push({ label: labels[i] || `День ${i + 1}`, emoji: weatherEmoji(ddesc), min: Number(d.mintempC), max: Number(d.maxtempC), desc: ddesc });
+        });
+    }
+
+    const cardBlock = `[[WEATHER_CARD]]${JSON.stringify(cardData)}[[/WEATHER_CARD]]`;
+    return cardBlock + "\n\n" + out.trim();
+}
+
+async function handleBackup(body: any) {
+    const ref = await gitAPI("git/refs/heads/main");
+    if (!ref) throw new Error("Ветка main не найдена");
+    const commit = await gitAPI(`git/commits/${ref.object.sha}`);
+    if (!commit) throw new Error("Коммит ветки main не найден");
+
+    let sourceFiles: { name: string, sha: string }[] = [];
+
+    if (body.isBackup) {
+        const rootContents = await gitAPI("contents/");
+        if (Array.isArray(rootContents)) {
+            // ПРИКАЗ БОССА: эталон сохраняет ВСЕ файлы корня, без исключений.
+            sourceFiles = rootContents.filter((item: any) => item.type === 'file').map((item: any) => ({ name: item.name, sha: item.sha }));
+        }
+    } else {
+        try {
+            const backupContents = await gitAPI("contents/backup");
+            if (Array.isArray(backupContents)) {
+                sourceFiles = backupContents.filter((item: any) => item.type === 'file').map((item: any) => ({ name: item.name, sha: item.sha }));
+            }
+        } catch (e) {}
+    }
+    // ПРИКАЗ БОССА: откат возвращает ВСЕ файлы эталона, включая main.ts и index.html.
+    if (sourceFiles.length === 0) return json({ success: false, error: body.isBackup ? "Нет файлов в корне" : "Папка backup пуста" }, 400);
+
+    const tree: any[] = [];
+    for (const file of sourceFiles) {
+        const targetPath = body.isBackup ? `backup/${file.name}` : file.name;
+        tree.push({ path: targetPath, mode: "100644", type: "blob", sha: file.sha });
+    }
+
+    const newTree = await gitAPI("git/trees", "POST", { base_tree: commit.tree.sha, tree });
+    const newCommit = await gitAPI("git/commits", "POST", {
+        message: body.isBackup ? "Auto-backup" : "Rollback",
+        tree: newTree.sha,
+        parents: [ref.object.sha]
+    });
+    await gitAPI(`git/refs/heads/main`, "PATCH", { sha: newCommit.sha, force: true });
+
+    return json({ success: true, message: body.isBackup ? `✅ Эталон сохранен (${tree.length} файлов)!` : `🔄 Штаб откачен (${tree.length} файлов)!` });
+}
+
+function stripCodeNoise(src: string): string {
+    let out = "";
+    let i = 0;
+    const n = src.length;
+    while (i < n) {
+        const c = src[i];
+        const next = src[i + 1];
+        if (c === "/" && next === "/") { while (i < n && src[i] !== "\n") i++; continue; }
+        if (c === "/" && next === "*") { i += 2; while (i < n && !(src[i] === "*" && src[i + 1] === "/")) i++; i += 2; continue; }
+        if (c === "'" || c === '"' || c === "`") {
+            const quote = c; i++;
+            while (i < n) {
+                if (src[i] === "\\") { i += 2; continue; }
+                if (src[i] === quote) { i++; break; }
+                i++;
+            }
+            continue;
+        }
+        out += c; i++;
+    }
+    return out;
+}
+
+async function scanRepoFiles() {
+    const rootContents = await gitAPI("contents/");
