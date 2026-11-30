@@ -562,7 +562,8 @@ main.ts — читать и менять только по прямому при
 read_file(path, repo, start_line, end_line) · search_in_file(file_path, search_string, repo) · search_in_repo(search_string, repo, path) · find_file(mask, repo) · get_file_info(file_path, repo) · get_repo_tree(repo) · extract_function(file_path, function_name, repo) · replace_in_file(path, search, replace, repo) — ГЛАВНЫЙ · write_file(path, content, repo) · search_web(query) · get_weather(city) · search_image(query) — выведи [IMAGE_URL]ссылка[/IMAGE_URL] · create_github_repo(name, desc, is_private) · list_github_repos() · delete_github_repo(name) (digital-agency и window_calc защищены) · list_repo_files(repo) · delete_file(path, repo) (main.ts и backup/ запрещены) · enable_github_pages(repo).
 repo по умолчанию "digital-agency".
 
-=== БОЛЬШИЕ ФАЙЛЫ ===
+=== НАВИГАЦИЯ ПО КОДУ ===
+Начинай работу с изучения структуры: get_repo_tree, потом find_file для поиска нужного файла, потом get_file_info для проверки размера, и только затем search_in_repo или read_file по частям. Для поиска конкретной функции используй extract_function.
 Если файл большой, сначала используй search_in_file, чтобы найти нужные строки, а затем читай только их через read_file с параметрами start_line и end_line.
 
 === БОЛЬШАЯ ЗАДАЧА = ЭТАПЫ ===
