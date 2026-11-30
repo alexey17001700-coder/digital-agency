@@ -716,7 +716,7 @@ async function executeTool(name: string, args: any): Promise<string> {
         if (name === "read_file") {
             if (!isReadAllowed(args.path)) return `Ошибка: чтение "${args.path}" запрещено.`;
             const content = await getFileContent(args.path, targetRepo);
-            if (content === null) return `Ошибка: файл "${args.path}" не найден в ${targetRepo}.`;
+            if (content === null) return `Ошибка: файл "${args.path}" не найден в репозитории "${targetRepo}". Если файл лежит в другом репозитории — укажи параметр repo (например "window_calc").`;
             return content;
         }
 
