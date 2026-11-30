@@ -1983,6 +1983,7 @@ Deno.serve(async (request) => {
             if (!isWriteAllowed(body.path, false)) return json({ success: false, error: `Расширение "${body.path}" не разрешено.` }, 403);
             
             if (typeof body.content !== "string" || body.content.length < 10) return json({ success: false, error: "Пустой контент" }, 400);
+            if (looksLikeSecret(body.content)) return json({ success: false, error: "В файле найден секрет (токен) — запись отменена (защита ключа)." }, 403);
             if (body.content.length > MAX_WRITE_SIZE) return json({ success: false, error: "Файл слишком большой" }, 413);
             
             try {
