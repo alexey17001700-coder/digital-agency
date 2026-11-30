@@ -1035,7 +1035,7 @@ async function callZvenoAI(messages: any[], userKeys: any = {}, isBoss: boolean 
         return weatherCard ? weatherCard + "\n\n" + answer : answer;
     }
 
-    // ЛИМИТ ШАГОВ: модель 20 раз подряд дёрнула инструменты и не выдала текст.
+    // ЛИМИТ ШАГОВ: модель 8 раз подряд дёрнула инструменты и не выдала текст.
     // Делаем ФИНАЛЬНЫЙ вызов БЕЗ инструментов — модель обязана ответить текстом.
     try {
         const finalMessages = currentMessages.concat([{
