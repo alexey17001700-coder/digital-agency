@@ -726,6 +726,10 @@ if (name === "create_github_repo") {
         if (name === "delete_github_repo") {
             const repo = String(args.name).trim();
             if (!repo) return `Ошибка: не указано имя репозитория.`;
+            // 🔒 ЕДИНСТВЕННАЯ ЗАЩИТА (приказ Босса): Штаб и калькулятор окон.
+            if (repo === "digital-agency" || repo === "window_calc") {
+                return `Ошибка: удаление "${repo}" запрещено (защищённый репозиторий).`;
+            }
             try {
                 const res = await fetch(`https://api.github.com/repos/${REPO_OWNER}/${repo}`, {
                     method: "DELETE",
