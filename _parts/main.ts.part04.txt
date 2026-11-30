@@ -1,0 +1,150 @@
+    },
+    {
+        type: "function",
+        function: {
+            name: "delete_file",
+            description: "Удаляет один файл из репозитория. ЗАПРЕЩЕНО удалять main.ts и папку backup.",
+            parameters: {
+                type: "object",
+                properties: {
+                    path: { type: "string", description: "Имя файла для удаления (например test1.js)" },
+                    repo: { type: "string", description: "Имя репозитория (по умолчанию digital-agency)" }
+                },
+                required: ["path"]
+            }
+        }
+    },
+    {
+        type: "function",
+        function: {
+            name: "enable_github_pages",
+            description: "Включает GitHub Pages для указанного репозитория, чтобы сайт стал доступен в интернете.",
+            parameters: {
+                type: "object",
+                properties: {
+                    repo: { type: "string", description: "Имя репозитория (например, nexus_chat)" }
+                },
+                required: ["repo"]
+            }
+        }
+    }
+];
+
+// =========================================
+// ВЫПОЛНЕНИЕ ИНСТРУМЕНТОВ
+// =========================================
+async function executeTool(name: string, args: any): Promise<string> {
+    try {
+        // Определяем репозиторий (любой, который укажет ИИ)
+        const targetRepo = (args.repo && typeof args.repo === "string" && args.repo.trim()) ? args.repo.trim() : REPO_NAME;
+        const isProtected = targetRepo === REPO_NAME;
+
+        if (name === "read_file") {
+            if (!isReadAllowed(args.path)) return `Ошибка: чтение "${args.path}" запрещено.`;
+            const content = await getFileContent(args.path, targetRepo);
+            if (content === null) return `Ошибка: файл "${args.path}" не найден в ${targetRepo}.`;
+            return content;
+        }
+
+        if (name === "write_file") {
+            if (isProtected && !isWriteAllowed(args.path, true)) {
+                return `Ошибка: запись в "${args.path}" в Штабе запрещена (backup).`;
+            }
+            if (!isWriteAllowed(args.path, false)) {
+                return `Ошибка: расширение файла "${args.path}" не разрешено.`;
+            }
+            if (!args.content || args.content.length < 10) return "Ошибка: пустой контент.";
+            if (args.content.length > MAX_WRITE_SIZE) return `Ошибка: файл слишком большой (${args.content.length} > ${MAX_WRITE_SIZE}).`;
+            await updateFileInRepo(args.path, args.content, targetRepo);
+            return `Успех: файл "${args.path}" записан в ${targetRepo}.`;
+        }
+      if (name === "replace_in_file") {
+    if (isProtected && args.path.startsWith("backup/")) {
+        return "Ошибка: запись в папку backup запрещена.";
+    }
+    const oldCode = await getFileContent(args.path, targetRepo);
+    if (!oldCode) return `Ошибка: файл "${args.path}" не найден.`;
+    if (!oldCode.includes(args.search)) return `Ошибка: фрагмент для поиска не найден.`;
+    const newCode = oldCode.split(args.search).join(args.replace);
+    await updateFileInRepo(args.path, newCode, targetRepo);
+    return `Успех: файл "${args.path}" обновлен в ${targetRepo}.`;
+      }
+
+    if (name === "search_web") return await searchInternet(args.query);
+if (name === "get_weather") return await getWeather(args.city || "Саратов");
+
+if (name === "search_image") {
+    try {
+        const url = `https://loremflickr.com/json/800/600/${encodeURIComponent(args.query)}`;
+        const res = await fetch(url, { signal: AbortSignal.timeout(15000) });
+        if (!res.ok) throw new Error(`HTTP ${res.status}`);
+        const data = await res.json();
+        if (data.file) return `[IMAGE_URL]${data.file}[/IMAGE_URL]`;
+        return `Ошибка: по запросу "${args.query}" ничего не найдено.`;
+    } catch (e: any) { return `Ошибка поиска картинки: ${e.message}`; }
+}
+
+if (name === "create_github_repo") {
+    try {
+        const payload = {
+            name: args.name,
+            description: args.description || "Created by Shtab AI",
+            private: args.is_private || false,
+            auto_init: true
+        };
+        const res = await fetch("https://api.github.com/user/repos", {
+            method: "POST",
+            headers: {
+                "Authorization": `token ${GITHUB_TOKEN}`,
+                "Accept": "application/vnd.github.v3+json",
+                "User-Agent": "DenoDeploy"
+            },
+            body: JSON.stringify(payload)
+        });
+        const data = await res.json();
+        if (!res.ok) throw new Error(data.message || `Ошибка создания репозитория`);
+        return `Успех: репозиторий "${args.name}" создан! Ссылка: ${data.html_url}`;
+    } catch (e: any) { return `Ошибка создания репозитория: ${e.message}`; }
+}
+              if (name === "list_github_repos") {
+            try {
+                const res = await fetch("https://api.github.com/user/repos?per_page=100&sort=updated", {
+                    headers: {
+                        "Authorization": `token ${GITHUB_TOKEN}`,
+                        "Accept": "application/vnd.github.v3+json",
+                        "User-Agent": "DenoDeploy"
+                    }
+                });
+                const repos = await res.json();
+                if (!Array.isArray(repos)) return "Ошибка получения списка репозиториев.";
+                if (repos.length === 0) return "У вас пока нет репозиториев.";
+                return repos.map((r: any) => `- ${r.name} (${r.private ? "приватный" : "публичный"})`).join("\n");
+            } catch (e: any) { return `Ошибка: ${e.message}`; }
+        }
+
+        if (name === "delete_github_repo") {
+            const repo = String(args.name).trim();
+            if (!repo) return `Ошибка: не указано имя репозитория.`;
+            try {
+                const res = await fetch(`https://api.github.com/repos/${REPO_OWNER}/${repo}`, {
+                    method: "DELETE",
+                    headers: {
+                        "Authorization": `token ${GITHUB_TOKEN}`,
+                        "Accept": "application/vnd.github.v3+json",
+                        "User-Agent": "DenoDeploy"
+                    }
+                });
+                if (res.status === 204) return `Успех: репозиторий "${repo}" удален.`;
+                const data = await res.json();
+                throw new Error(data.message || `HTTP ${res.status}`);
+            } catch (e: any) { return `Ошибка удаления: ${e.message}`; }
+        }
+
+        if (name === "list_repo_files") {
+            try {
+                const targetRepoList = args.repo || REPO_NAME;
+                const res = await gitAPI("contents/", "GET", null, targetRepoList);
+                if (!Array.isArray(res)) return "Не удалось получить список файлов.";
+                return res.filter((f: any) => f.type === "file").map((f: any) => `- ${f.name}`).join("\n");
+            } catch (e: any) { return `Ошибка: ${e.message}`; }
+        }
