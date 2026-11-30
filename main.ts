@@ -1022,6 +1022,128 @@ if (name === "create_github_repo") {
             }
         }
 
+        if (name === "get_repo_tree") {
+            try {
+                const tree = await getRepoTree(targetRepo);
+                if (!tree) return `Ошибка: не удалось получить структуру репозитория "${targetRepo}".`;
+                const items = tree
+                    .filter((f: any) => f.type === "blob" || f.type === "tree")
+                    .map((f: any) => (f.type === "tree" ? f.path + "/" : f.path));
+                items.sort();
+                return `Структура репозитория "${targetRepo}" (${items.length} объектов):\n` + items.join("\n");
+            } catch (e: any) { return `Ошибка получения структуры: ${e.message}`; }
+        }
+
+        if (name === "find_file") {
+            const mask = String(args.mask || args.pattern || "").trim();
+            if (!mask) return "Ошибка: не указана маска (например *.ts).";
+            try {
+                const tree = await getRepoTree(targetRepo);
+                if (!tree) return `Ошибка: не удалось получить структуру "${targetRepo}".`;
+                // Превращаем маску (*.ts, chat*, main.*) в регулярку
+                const rx = new RegExp("^" + mask.replace(/[.+^${}()|[\]\\]/g, "\\$&").replace(/\*/g, ".*").replace(/\?/g, ".") + "$", "i");
+                const found = tree
+                    .filter((f: any) => f.type === "blob")
+                    .filter((f: any) => {
+                        const base = f.path.split("/").pop() || "";
+                        return rx.test(base) || rx.test(f.path);
+                    })
+                    .map((f: any) => f.path);
+                if (found.length === 0) return `Файлы по маске "${mask}" не найдены.`;
+                return `Найдено ${found.length} файлов по маске "${mask}":\n` + found.join("\n");
+            } catch (e: any) { return `Ошибка поиска файлов: ${e.message}`; }
+        }
+
+        if (name === "get_file_info") {
+            if (!isReadAllowed(args.file_path)) return `Ошибка: чтение "${args.file_path}" запрещено.`;
+            try {
+                const data = await gitAPI(`contents/${args.file_path}`, "GET", null, targetRepo);
+                if (!data) return `Ошибка: файл "${args.file_path}" не найден в "${targetRepo}".`;
+                const size = data.size || 0;
+                let lines = 0;
+                const content = await getFileContent(args.file_path, targetRepo);
+                if (content !== null) lines = content.split("\n").length;
+                let lastCommit = "неизвестно";
+                try {
+                    const commits = await gitAPI(`commits?path=${encodeURIComponent(args.file_path)}&per_page=1`, "GET", null, targetRepo);
+                    if (Array.isArray(commits) && commits.length > 0) {
+                        lastCommit = commits[0].commit?.committer?.date || commits[0].commit?.author?.date || "неизвестно";
+                    }
+                } catch (_) { /* дата не критична */ }
+                return `Файл "${args.file_path}" (${targetRepo}):\n- Размер: ${size} байт\n- Строк: ${lines}\n- Последний коммит: ${lastCommit}`;
+            } catch (e: any) { return `Ошибка получения информации: ${e.message}`; }
+        }
+
+        if (name === "search_in_repo") {
+            const needle = String(args.search_string || "");
+            if (!needle) return "Ошибка: пустая строка поиска.";
+            const subPath = (args.path && typeof args.path === "string") ? args.path.replace(/^\/+|\/+$/g, "") : "";
+            try {
+                const tree = await getRepoTree(targetRepo);
+                if (!tree) return `Ошибка: не удалось получить структуру "${targetRepo}".`;
+                const textExt = [".ts", ".js", ".tsx", ".jsx", ".json", ".md", ".html", ".css", ".txt", ".yml", ".yaml", ".dart", ".py", ".sh"];
+                let files = tree
+                    .filter((f: any) => f.type === "blob")
+                    .filter((f: any) => !f.path.toLowerCase().startsWith("backup"))
+                    .filter((f: any) => textExt.some((e) => f.path.toLowerCase().endsWith(e)));
+                if (subPath) files = files.filter((f: any) => f.path.startsWith(subPath + "/") || f.path === subPath);
+                if (files.length === 0) return `Файлы не найдены${subPath ? " в " + subPath : ""}.`;
+                const results: string[] = [];
+                let scanned = 0;
+                for (const f of files) {
+                    if (scanned >= 40 || results.length >= 100) break;
+                    if (typeof f.size === "number" && f.size > 300000) continue;
+                    scanned++;
+                    const content = await getFileContent(f.path, targetRepo);
+                    if (content === null) continue;
+                    const lines = content.split("\n");
+                    for (let i = 0; i < lines.length; i++) {
+                        if (lines[i].includes(needle)) {
+                            results.push(`${f.path}:${i + 1}: ${lines[i].trim().slice(0, 200)}`);
+                            if (results.length >= 100) break;
+                        }
+                    }
+                }
+                if (results.length === 0) return `Совпадений "${needle}" не найдено (просканировано файлов: ${scanned}).`;
+                return `Найдено ${results.length} совпадений "${needle}" в "${targetRepo}":\n` + results.join("\n");
+            } catch (e: any) { return `Ошибка поиска: ${e.message}`; }
+        }
+
+        if (name === "extract_function") {
+            if (!isReadAllowed(args.file_path)) return `Ошибка: чтение "${args.file_path}" запрещено.`;
+            const fnName = String(args.function_name || "").trim();
+            if (!fnName) return "Ошибка: не указано имя функции.";
+            try {
+                const content = await getFileContent(args.file_path, targetRepo);
+                if (content === null) return `Ошибка: файл "${args.file_path}" не найден в "${targetRepo}".`;
+                const lines = content.split("\n");
+                const esc = fnName.replace(/[.*+?^${}()|[\]\\]/g, "\\$&");
+                const rx = new RegExp(
+                    "(function\\s+" + esc + "\\b" +
+                    "|\\b" + esc + "\\s*[:=]\\s*(async\\s*)?(function|\\()" +
+                    "|\\b" + esc + "\\s*\\([^)]*\\)\\s*(:\\s*[\\w<>\\[\\]|.]+\\s*)?\\{)"
+                );
+                let startLine = -1;
+                for (let i = 0; i < lines.length; i++) {
+                    if (rx.test(lines[i])) { startLine = i; break; }
+                }
+                if (startLine === -1) return `Функция "${fnName}" не найдена в "${args.file_path}".`;
+                // Балансируем фигурные скобки от сигнатуры до закрывающей
+                let depth = 0, started = false, endLine = startLine;
+                for (let i = startLine; i < lines.length; i++) {
+                    for (const ch of lines[i]) {
+                        if (ch === "{") { depth++; started = true; }
+                        else if (ch === "}") { depth--; }
+                    }
+                    endLine = i;
+                    if (started && depth <= 0) break;
+                }
+                const slice = lines.slice(startLine, endLine + 1);
+                const numbered = slice.map((ln, i) => `${startLine + 1 + i}\t${ln}`).join("\n");
+                return `Функция "${fnName}" в "${args.file_path}" (строки ${startLine + 1}-${endLine + 1}):\n${numbered}`;
+            } catch (e: any) { return `Ошибка извлечения функции: ${e.message}`; }
+        }
+
         return `Ошибка: неизвестный инструмент "${name}".`;
     } catch (e: any) {
         return `Ошибка выполнения ${name}: ${e.message}`;
