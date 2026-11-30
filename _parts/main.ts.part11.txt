@@ -1,0 +1,149 @@
+    }
+
+    const tmp = await Deno.makeTempFile({ suffix: ".mp3" });
+    try {
+        // edge-tts может стоять по-разному: в PATH, в ~/.local/bin (pip --user/pipx)
+        // или как python-модуль. Перебираем варианты — озвучка не должна падать из-за PATH.
+        const args = ["--voice", voice, "--rate", rate, "--volume", volume, "--pitch", pitch, "--text", text, "--write-media", tmp];
+        const home = Deno.env.get("HOME") || "";
+        const variants: string[][] = [
+            ["edge-tts", ...args],
+            [`${home}/.local/bin/edge-tts`, ...args],
+            ["python3", "-m", "edge_tts", ...args],
+            ["python", "-m", "edge_tts", ...args],
+        ];
+        let code = 1;
+        let err = "";
+        let started = false;
+        for (const v of variants) {
+            try {
+                const cmd = new Deno.Command(v[0], { args: v.slice(1), stdout: "null", stderr: "piped" });
+                const out = await cmd.output();
+                code = out.code;
+                err = new TextDecoder().decode(out.stderr).slice(0, 300);
+                started = true;
+                if (code === 0) break;
+                // бинарник найден, но упал по другой причине (сеть/голос) — дальше не перебираем
+                if (!/not found|No such file|os error 2/i.test(err)) break;
+            } catch (e: any) {
+                err = String((e && e.message) || e);
+                continue;
+            }
+        }
+        if (!started || code !== 0) {
+            return json({ success: false, error: `edge-tts: ${err || "не найден"}` }, 500);
+        }
+        const data = await Deno.readFile(tmp);
+        if (data.length < 200) return json({ success: false, error: "edge-tts вернул пустой файл" }, 500);
+
+        if (TTS_CACHE.size >= TTS_CACHE_MAX) {
+            const first = TTS_CACHE.keys().next().value;
+            if (first !== undefined) TTS_CACHE.delete(first);
+        }
+        TTS_CACHE.set(key, data);
+
+        return new Response(data, {
+            headers: { ...corsHeaders, "Content-Type": "audio/mpeg", "X-TTS-Cache": "miss" }
+        });
+    } catch (e: any) {
+        // Разбираем причину, чтобы в «Лаборатории голосов» было видно, что чинить.
+        const m = String((e && e.message) || e || "");
+        let hint = "edge-tts не установлен (bash start.sh поставит сам)";
+        if (m.includes("Requires run access") || m.includes("PermissionDenied")) {
+            hint = "нет прав: запусти Штаб с флагами --allow-run --allow-write (bash start.sh)";
+        } else if (m.includes("Requires write access")) {
+            hint = "нет прав на запись: добавь флаг --allow-write (bash start.sh)";
+        } else if (m.includes("NotFound") || m.includes("No such file") || m.includes("os error 2")) {
+            hint = "edge-tts не установлен (bash start.sh поставит сам, или pip install --break-system-packages edge-tts)";
+        }
+        return json({ success: false, error: `${hint}: ${m}` }, 500);
+    } finally {
+        try { await Deno.remove(tmp); } catch (_e) { /* ignore */ }
+    }
+}
+
+// ── GIT РАДАР: прокси GitHub (токен на сервере, в браузер не уходит) ──
+const GH_PROXY_ALLOWED = [
+  // ── ПОЛЬЗОВАТЕЛЬ И ЕГО РЕПОЗИТОРИИ ──
+  /^\/users\/[^/]+\/repos(\?|$)/,
+  /^\/users\/[^/]+(\?|$)/,
+  /^\/user(\/repos)?(\?|$)/,
+  // ── ВСЁ ПО РЕПОЗИТОРИЮ: ЧТЕНИЕ + ЗАПИСЬ ──
+  // Откат: commits, git/commits, git/refs/heads, git/trees.
+  // Файлы: contents/... (в т.ч. ?ref=ветка).
+  // ❗ БЫЛ БАГ: стояли ТОЧНЫЕ шаблоны, и кнопка 📄 (файлы коммита,
+  //    путь /git/trees/<sha>?recursive=1) ловила 403 «путь запрещён».
+  // Теперь разрешён ЛЮБОЙ путь внутри /repos/owner/repo/... — радар
+  // ходит только по своим репозиториям, а ключ радара всё равно проверяется.
+  /^\/repos\/[^/]+\/[^/]+(\/|\?|$)/,
+];
+
+async function handleGitHubProxy(req: Request): Promise<Response> {
+  // 🔒 ЗАЩИТА: прокси GitHub отдаёт данные ТОЛЬКО с ключом радара.
+  // Ключ живёт в /root/.env (GITRADAR_TOKEN), в код и в браузер не попадает.
+  // ВАЖНО: это НЕ SHATAB_SECRET — тот защищает запись в Штаб и в браузер не уходит.
+  if (!GITRADAR_TOKEN) {
+    return json({ success: false, error: "GITRADAR_TOKEN не задан на сервере (/root/.env)" }, 500);
+  }
+  if ((req.headers.get("X-Gitradar-Token") || "") !== GITRADAR_TOKEN) {
+    return json({ success: false, error: "Доступ запрещён: нужен заголовок X-Gitradar-Token" }, 401);
+  }
+
+  const url = new URL(req.url);
+  const ghPath = url.pathname.replace(/^\/api\/github/, "") + url.search;
+
+  if (!GH_PROXY_ALLOWED.some((rx) => rx.test(ghPath))) {
+    return json({ success: false, error: "path not allowed: " + ghPath }, 403);
+  }
+  if (!GITHUB_TOKEN) {
+    return json({ success: false, error: "GITHUB_TOKEN не задан на сервере" }, 500);
+  }
+
+  /* ✍️ ЗАПИСЬ ЧЕРЕЗ ШТАБ (приказ Босса): радар откатывает коммиты и
+     восстанавливает файлы СВОИМ ключом — отдельный токен GitHub в браузере
+     не нужен. Токен GitHub остаётся на сервере. */
+  const method = (req.method || "GET").toUpperCase();
+  if (!["GET", "POST", "PUT", "PATCH", "DELETE"].includes(method)) {
+    return json({ success: false, error: "метод не разрешён: " + method }, 405);
+  }
+
+  let bodyText: string | undefined;
+  if (method !== "GET" && method !== "HEAD") {
+    try { bodyText = await req.text(); } catch (_e) { bodyText = undefined; }
+  }
+
+  let up: Response;
+  try {
+    up = await fetch("https://api.github.com" + ghPath, {
+      method,
+      headers: {
+        "Authorization": `Bearer ${GITHUB_TOKEN}`,
+        "Accept": "application/vnd.github+json",
+        "X-GitHub-Api-Version": "2022-11-28",
+        "User-Agent": "shtab-gitradar",
+        ...(bodyText ? { "Content-Type": "application/json" } : {}),
+      },
+      body: bodyText,
+    });
+  } catch (e: any) {
+    return json({ success: false, error: "upstream: " + String(e?.message || e) }, 502);
+  }
+
+  const out = new Headers(up.headers);
+  for (const [k, v] of Object.entries(corsHeaders)) out.set(k, v);
+  out.delete("content-encoding");
+  out.delete("content-length");
+  return new Response(up.body, { status: up.status, headers: out });
+}
+// ─────────────────────────────────────────────────────────────────────
+
+// =========================================
+// СЕРВЕР (БЕЗ ДУБЛЕЙ WSROOMS)
+// =========================================
+Deno.serve(async (request) => {
+    if (request.method === "OPTIONS") return new Response(null, { headers: corsHeaders });
+
+    // GIT РАДАР — прокси GitHub
+    if (new URL(request.url).pathname.startsWith("/api/github/")) {
+        return await handleGitHubProxy(request);
+    }
