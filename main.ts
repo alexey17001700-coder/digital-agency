@@ -728,6 +728,7 @@ async function executeTool(name: string, args: any): Promise<string> {
                 return `Ошибка: расширение файла "${args.path}" не разрешено.`;
             }
             if (!args.content || args.content.length < 10) return "Ошибка: пустой контент.";
+            if (looksLikeSecret(args.content)) return "Ошибка: в файле найден секрет (токен) — запись отменена (защита ключа).";
             if (args.content.length > MAX_WRITE_SIZE) return `Ошибка: файл слишком большой (${args.content.length} > ${MAX_WRITE_SIZE}).`;
             await updateFileInRepo(args.path, args.content, targetRepo);
             return `Успех: файл "${args.path}" записан в ${targetRepo}.`;
