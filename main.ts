@@ -930,7 +930,7 @@ async function callGigaChatVision(messages: any[], imageBase64: string, userKey:
    Гоняет крошечную картинку (1×1 px, base64 в коде — сеть для неё не нужна)
    через канал GigaChat и возвращает отчёт: ответил он или нет и почему.
    Так видно, что чинить, а не гадать, почему фото не разобрано. */
-async function runVisionTest(): Promise<string> {
+async function runVisionTest(userKey: string = ""): Promise<string> {
     /* 👁 ДИАГНОСТИКА ЗРЕНИЯ — ТОЛЬКО 🟣 GIGACHAT (приказ Босса).
        Гоняем одну картинку 1×1 px через канал GigaChat и показываем,
        ответил он или нет. Ключ — свой из поля ⚙️ или серверный GIGACHAT_KEY. */
