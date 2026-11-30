@@ -2033,11 +2033,12 @@ async function sendMessage(overrideText = null, isKick = false) {
                 // ЖЁСТКАЯ ГАРАНТИЯ: кнопка 🟣 GigaChat включена — на сервер уходит ИМЕННО "gigachat".
                 if (selectedAIModel === 'gigachat') modelToUse = 'gigachat';
                 /* ⚡ РЕЖИМ «ДУЭТ» — САМЫЙ ПОСЛЕДНИЙ ВЫБОР, ВЫШЕ ВСЕХ ГАРАНТИЙ.
-                   На сервер уходит model="duet": он сам гоняет цепочку
-                   Zveno (краткий черновик) → GigaChat (короткая ремарка) →
-                   Zveno (финал с инструментами), максимум 3 шага.
+                   На сервер уходит model="duet": он сам гоняет цепочку из 8 шагов —
+                   Zveno (черновик) → GigaChat (супер-дизайн) → Zveno (уточнение) →
+                   GigaChat (мега-кодер 3D) → Zveno (сводка) → GigaChat (тест на ошибки) →
+                   Zveno (проверка замечаний) → Zveno (финал с инструментами).
                    Промпт при этом БОЕВОЙ (SYSTEM_PROMPT) — черновик и финал пишет Zveno,
-                   а короткие промпты для шагов 1 и 2 сервер собирает сам. */
+                   а короткие промпты для шагов 1–7 сервер собирает сам. */
                 const duetTurn = (typeof duetEnabled === 'function') && duetEnabled();
                 if (duetTurn) modelToUse = 'duet';
                 // 🟣 GigaChat (Сбер) — корпоративная модель с жёсткими фильтрами: наш боевой промпт
