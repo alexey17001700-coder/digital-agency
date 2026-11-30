@@ -611,7 +611,7 @@ const TOOLS = [
                     replace: { type: "string" },
                     repo: { type: "string", description: "Имя репозитория" }
                 },
-                required: ["path", "search", "replace"]
+                required: ["path", "search", "replace", "repo"]
             }
         }
     },
