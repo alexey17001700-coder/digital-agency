@@ -582,8 +582,7 @@ const TOOLS = [
             parameters: {
                 type: "object",
                 properties: {
-                    name: { type: "string", description: "Имя репозитория для удаления" },
-                    password: { type: "string", description: "Необязательно. Замок снят приказом Босса." }
+                    name: { type: "string", description: "Имя репозитория для удаления" }
                 },
                 required: ["name"]
             }
