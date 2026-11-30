@@ -1031,7 +1031,14 @@ async function callZvenoAI(messages: any[], userKeys: any = {}, isBoss: boolean 
             currentMessages.push(msg);
             for (const tc of msg.tool_calls) {
                 const fnName = tc.function.name;
-                const fnArgs = JSON.parse(tc.function.arguments || "{}");
+                let fnArgs: any = {};
+                try {
+                    fnArgs = JSON.parse(tc.function.arguments || "{}");
+                } catch (e: any) {
+                    zlog(`[TOOL] невалидный JSON аргументов у ${fnName}: ${e?.message || e}`);
+                    currentMessages.push({ role: "tool", tool_call_id: tc.id, content: "Ошибка: аргументы инструмента пришли невалидным JSON. Повтори вызов с корректным JSON." });
+                    continue;
+                }
                 zlog(`[TOOL] ${fnName}(${JSON.stringify(fnArgs).slice(0, 100)})`);
                 const result = await executeTool(fnName, fnArgs);
 
