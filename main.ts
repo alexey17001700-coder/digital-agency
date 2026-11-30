@@ -555,14 +555,32 @@ const TOOLS = [
         type: "function",
         function: {
             name: "read_file",
-            description: "Читает содержимое файла из репозитория GitHub.",
+            description: "Читает содержимое файла из репозитория GitHub. Для больших файлов используй start_line и end_line, чтобы читать по частям.",
             parameters: {
                 type: "object",
                 properties: {
                     path: { type: "string", description: "Путь к файлу (например style.css или lib/main.dart)" },
-                    repo: { type: "string", description: "Имя репозитория: digital-agency (по умолчанию), window_calc или любой другой" }
+                    repo: { type: "string", description: "Имя репозитория: digital-agency (по умолчанию), window_calc или любой другой" },
+                    start_line: { type: "number", description: "С какой строки читать (необязательно). Строки нумеруются, как в cat -n." },
+                    end_line: { type: "number", description: "По какую строку читать (необязательно)." }
                 },
                 required: ["path", "repo"]
+            }
+        }
+    },
+    {
+        type: "function",
+        function: {
+            name: "search_in_file",
+            description: "Ищет строку в файле и возвращает НОМЕРА СТРОК с совпадениями (без вывода всего текста). Сначала найди нужные строки этим инструментом, потом читай их через read_file с start_line и end_line.",
+            parameters: {
+                type: "object",
+                properties: {
+                    file_path: { type: "string", description: "Путь к файлу" },
+                    search_string: { type: "string", description: "Строка для поиска" },
+                    repo: { type: "string", description: "Имя репозитория (по умолчанию digital-agency)" }
+                },
+                required: ["file_path", "search_string", "repo"]
             }
         }
     },
