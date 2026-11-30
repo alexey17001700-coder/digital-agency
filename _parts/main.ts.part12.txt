@@ -1,0 +1,150 @@
+    /* 🌐 GET БОЛЬШЕ НЕ ОТДАЁТ 405 (был источник путаницы при проверке озвучки).
+       GET /tts?text=Привет — сервер сразу отдаёт mp3: удобно проверить в браузере.
+       GET /tts без текста — короткий JSON «сервер жив, озвучка на месте».
+       GET на любой другой путь — тоже JSON, а не 405.
+       Озвучку Штаб по-прежнему зовёт POST-ом — он остаётся главным методом. */
+    if (request.method === "GET") {
+        try {
+            const u = new URL(request.url);
+            const qText = (u.searchParams.get("text") || "").trim();
+            if (u.pathname.startsWith("/tts") || qText) {
+                if (qText) {
+                    return await handleTTS({
+                        tts: true,
+                        text: qText,
+                        voice: u.searchParams.get("voice") || "ru-RU-DmitryNeural",
+                        rate: u.searchParams.get("rate") || "+0%",
+                        volume: u.searchParams.get("volume") || "+0%",
+                        pitch: u.searchParams.get("pitch") || "+0Hz"
+                    });
+                }
+                return json({
+                    success: true,
+                    service: "Штаб",
+                    tts: "edge-tts",
+                    hint: "Добавь ?text=Привет — сервер сразу отдаст mp3."
+                });
+            }
+            return json({ success: true, service: "Штаб", status: "работает", tts: "edge-tts" });
+        } catch (e: any) {
+            return json({ success: false, error: String((e && e.message) || e) }, 500);
+        }
+    }
+
+    if (request.method !== "POST") return json({ success: false, error: "Метод не поддерживается" }, 405);
+
+    // ОЗВУЧКА — до проверки секрета (нужна и гостям, и Штабу)
+    try {
+        const peek = await request.clone().json();
+        if (peek && peek.tts) return await handleTTS(peek);
+    } catch (_e) { /* не JSON — идём дальше */ }
+
+    if (!checkSecret(request)) {
+        return json({ success: false, error: "Доступ запрещен: неверный секрет Штаба" }, 401);
+    }
+
+    let body: any;
+    try { body = await request.json(); } catch { return json({ success: false, error: "Некорректный JSON" }, 400); }
+
+    try {
+        // СТАРЫЕ РУЧКИ (БЭКАПЫ)
+        if (body.isBackup || body.isRollback) {
+            // ЗАМКА «только с ключом Администратора» здесь НЕТ и быть не должно:
+            // флаг isBoss из тела запроса игнорируется, запрос пропускается всегда.
+            body.isBoss = true;
+            // Токен берётся ТОЛЬКО из переменной окружения сервера. У пользователя не спрашиваем.
+            if (!GITHUB_TOKEN) return json({ success: false, error: "Токен GitHub не задан на сервере" }, 500);
+            if (!REPO_OWNER || !REPO_NAME) return json({ success: false, error: "GitHub не настроен" }, 500);
+            return await handleBackup(body);
+        }
+
+        // Определяем, с каким репозиторием работаем
+        const targetRepo = (body.repo && typeof body.repo === "string" && body.repo.trim()) ? body.repo.trim() : REPO_NAME;
+        const isProtected = targetRepo === REPO_NAME;
+
+        // РАБОТА С ФАЙЛАМИ (ПРЯМЫЕ ЗАПРОСЫ)
+        if (body.updateFile) {
+            if (!GITHUB_TOKEN || !REPO_OWNER || !REPO_NAME) return json({ success: false, error: "GitHub не настроен" }, 500);
+            if (isProtected && !isWriteAllowed(body.path, true)) return json({ success: false, error: `Запись в "${body.path}" запрещена.` }, 403);
+            if (!isWriteAllowed(body.path, false)) return json({ success: false, error: `Расширение "${body.path}" не разрешено.` }, 403);
+            
+            if (typeof body.content !== "string" || body.content.length < 10) return json({ success: false, error: "Пустой контент" }, 400);
+            if (body.content.length > MAX_WRITE_SIZE) return json({ success: false, error: "Файл слишком большой" }, 413);
+            
+            try {
+                await updateFileInRepo(body.path, body.content, targetRepo);
+                return json({ success: true, message: `✅ ${body.path} обновлен в ${targetRepo}` });
+            } catch (e: any) { return json({ success: false, error: e.message }, 500); }
+        }
+              if (body.readFile) {
+            if (!isReadAllowed(body.path)) return json({ success: false, error: "Чтение этого пути запрещено" }, 403);
+            try {
+                const content = await getFileContent(body.path, targetRepo);
+                if (content === null) throw new Error("Файл не найден");
+                return json({ success: true, path: body.path, content });
+            } catch (e: any) { return json({ success: false, error: e.message }, 500); }
+        }
+
+        if (body.scanRepo) return await scanRepoFiles();
+
+        /* 👁 ПРОВЕРКА ЗРЕНИЯ (кнопка «👁 Зрение»): отчёт по каналу GigaChat. */
+        if (body.visionTest) {
+            try {
+                const report = await runVisionTest();
+                return json({ success: true, answer: report });
+            } catch (e: any) { return json({ success: false, error: e.message }, 500); }
+        }
+
+        // ПРОВЕРКА GIGACHAT — «жив ли помощник»
+        if (body.gigachatTest) {
+            try {
+                // Проверяем ИМЕННО тот ключ, что вписан в поле (если он есть).
+                const gk = String((body.userKeys && (body.userKeys.gigachat || body.userKeys.gigachatKey)) || "").trim();
+                const t = await callGigaChat([{ role: "user", content: "Ответь одним словом: работает?" }], "", gk);
+                return json({ success: true, answer: t });
+            } catch (e: any) { return json({ success: false, error: e.message }, 500); }
+        }
+
+        if (body.checkStatus) {
+            try {
+                const rootFiles = await gitAPI("contents/");
+                const backupFiles = await gitAPI("contents/backup");
+                const rootNames = Array.isArray(rootFiles) ? rootFiles.filter((f: any) => f.type === 'file').map((f: any) => f.name) : [];
+                const backupNames = Array.isArray(backupFiles) ? backupFiles.filter((f: any) => f.type === 'file').map((f: any) => f.name) : [];
+                return json({ success: true, totalRoot: rootNames.length, totalBackup: backupNames.length, missingInBackup: rootNames.filter((n: string) => !backupNames.includes(n)) });
+            } catch (e: any) { return json({ success: false, error: e.message }, 500); }
+        }
+            // ПОИСК
+        if (body.searchQuery) return json({ success: true, results: await searchInternet(String(body.searchQuery)) });
+
+        /* ⚡ ДУЭТ — ЖИВОЙ ДИАЛОГ ПО ШАГАМ (приказ Босса).
+           Клиент зовёт шаги по одному (duetStep = 1..8) и рисует каждую
+           реплику в чате сразу, как она пришла. После шага 7 — пауза:
+           Босс может добавить своё, и только потом идёт финал (шаг 8). */
+        if (body.duetStep) {
+            const step = Number(body.duetStep) || 0;
+            if (step < 1 || step > 8) return json({ success: false, error: "Неверный шаг дуэта" }, 400);
+            const dKeys = body.userKeys || {};
+            const dGcKey = String((dKeys && (dKeys.gigachat || dKeys.gigachatKey)) || "").trim();
+            const dMsgs = Array.isArray(body.messages) ? body.messages : [];
+            if (step === 8 && !dMsgs.length) return json({ success: false, error: "Для финального шага нужна история чата" }, 400);
+            zlog(`[DUET] шаг ${step} (живой диалог)`);
+            const dOut = await duetStepOnce(
+                step,
+                String(body.duetQuestion || "").slice(0, 4000),
+                String(body.duetTalk || "").slice(0, 12000),
+                String(body.duetExtra || "").slice(0, 2000),
+                dMsgs, dKeys, dGcKey
+            );
+            return json({ choices: [{ message: { content: dOut } }] });
+        }
+
+        // ГЛАВНАЯ РУЧКА: ИИ
+        if (body.messages) {
+            /* 💰 РЕЖИМ ЭКОНОМИИ ТОКЕНОВ И КЭША + 🚧 ЖЁСТКИЙ ЛИМИТ ВИТКОВ —
+               оба блока приклеиваем к системному промту ОДИН раз на запрос.
+               Работает для всех каналов: Zveno, GigaChat, зрение. */
+            try {
+                const _msgs = body.messages;
+                if (Array.isArray(_msgs)) {
+                    const _si = _msgs.findIndex((m: any) => m && m.role === "system");
