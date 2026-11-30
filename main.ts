@@ -1746,6 +1746,23 @@ async function handleGitHubProxy(req: Request): Promise<Response> {
   const url = new URL(req.url);
   const ghPath = url.pathname.replace(/^\/api\/github/, "") + url.search;
 
+  /* 🔒 ЗАКРЫТА ДЫРА: РАДАР БОЛЬШЕ НЕ МОЖЕТ СЛОМАТЬ ШТАБ И ОКНА.
+     Раньше через прокси можно было вызвать DELETE /repos/owner/digital-agency
+     и снести защищённый репозиторий в обход delete_github_repo.
+     Теперь: удаление защищённых репозиториев и запись в main.ts через радар — запрещены. */
+  const ghMethod = (req.method || "GET").toUpperCase();
+  const protMatch = ghPath.match(/^\/repos\/[^/]+\/([^/?]+)/);
+  if (protMatch) {
+    const protRepo = decodeURIComponent(protMatch[1]).toLowerCase();
+    const isProt = protRepo === "digital-agency" || protRepo === "window_calc";
+    if (isProt && ghMethod === "DELETE") {
+      return json({ success: false, error: `Удаление "${protRepo}" через радар запрещено (защищённый репозиторий)` }, 403);
+    }
+    if (isProt && ghMethod !== "GET" && ghMethod !== "HEAD" && /\/contents\/main\.ts(\?|$)/i.test(ghPath)) {
+      return json({ success: false, error: "Запись в main.ts через радар запрещена" }, 403);
+    }
+  }
+
   if (!GH_PROXY_ALLOWED.some((rx) => rx.test(ghPath))) {
     return json({ success: false, error: "path not allowed: " + ghPath }, 403);
   }
