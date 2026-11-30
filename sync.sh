@@ -109,5 +109,20 @@ while true; do
   # сторож серверов — всегда исполняемый
   [ -f "$DIR/watchdog.sh" ] && chmod +x "$DIR/watchdog.sh" 2>/dev/null
 
+  # --- РЫЧАГ ЧТЕНИЯ (read_chunk.sh) — раньше его никто не качал, ---
+  # --- поэтому на сервере файла не было. Теперь sync.sh его тянет. ---
+  RC_URL="https://raw.githubusercontent.com/${REPO}/main/read_chunk.sh"
+  RC_TMP="$DIR/.tmp_rc_$$.sh"
+  if curl -fsSL --retry 2 -o "$RC_TMP" "$RC_URL"; then
+    if grep -q "read_chunk.sh" "$RC_TMP"; then
+      if ! cmp -s "$RC_TMP" "$DIR/read_chunk.sh"; then
+        mv "$RC_TMP" "$DIR/read_chunk.sh"
+        echo "$(date): read_chunk.sh обновлён"
+      fi
+      chmod +x "$DIR/read_chunk.sh" 2>/dev/null
+    fi
+  fi
+  rm -f "$RC_TMP"
+
   sleep 10
 done
