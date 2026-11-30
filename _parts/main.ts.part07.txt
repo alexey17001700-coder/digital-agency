@@ -1,0 +1,150 @@
+    const data = await res.json();
+    if (!res.ok || !data.access_token) {
+        throw new Error(`GigaChat OAuth ${res.status}: ${data?.message || data?.error || "нет токена"}`);
+    }
+    gcToken = data.access_token;
+    gcTokenKey = key;
+    gcTokenExp = Number(data.expires_at) || (now + 25 * 60 * 1000);
+    zlog(`[GIGACHAT] получен access_token, scope=${GIGACHAT_SCOPE}, ключ: ${String(userKey || "").trim() ? "свой (Босс)" : "серверный"}`);
+    return gcToken;
+}
+
+async function callGigaChat(messages: any[], requestedModel: string = "", userKey: string = "", maxTokens: number = 0): Promise<string> {
+    const token = await gigachatToken(userKey);
+
+    // GigaChat не понимает OpenAI-формат tools — оставляем только текст
+    const clean = messages
+        .filter((m: any) => m.role === "system" || m.role === "user" || m.role === "assistant")
+        .map((m: any) => ({
+            role: m.role,
+            content: typeof m.content === "string" ? m.content : JSON.stringify(m.content),
+        }));
+
+    /* ❗ ПЕРЕБОРА НЕТ: отвечает ОДНА модель GigaChat. Упала — честная ошибка. */
+    const model = GIGACHAT_MODEL;
+    const res = await fetch(GIGACHAT_API_URL, {
+        method: "POST",
+        headers: {
+            "Content-Type": "application/json",
+            "Accept": "application/json",
+            "Authorization": `Bearer ${token}`,
+        },
+        // maxTokens > 0 — жёсткий лимит длины (дуэт: короткая ремарка, экономия баланса).
+        body: JSON.stringify(maxTokens > 0
+            ? { model, messages: clean, temperature: 0.5, max_tokens: maxTokens }
+            : { model, messages: clean, temperature: 0.5 }),
+        client: getGigaChatClient(),
+        signal: AbortSignal.timeout(FETCH_TIMEOUT),
+    } as any);
+
+    const data = await res.json();
+    if (!res.ok) throw new Error(`${model}: ${data?.message || res.status}`);
+    const text = data?.choices?.[0]?.message?.content;
+    if (!text) throw new Error(`${model}: пустой ответ`);
+    zlog(`[GIGACHAT] ответила модель: ${model}`);
+    return text;
+}
+
+// =========================================
+// GIGACHAT С ИНСТРУМЕНТАМИ (FUNCTION CALLING)
+// ОФИЦИАЛЬНЫЙ ФОРМАТ СБЕРА (не OpenAI!):
+//   запрос:  functions: [{ name, description, parameters }], function_call: "auto"
+//   ответ:   choices[0].message.function_call = { name, arguments }
+//   возврат: { role: "function", name, content }
+// ❗ БЫЛ БАГ: отправляли OpenAI-обёртку tools:[{type:"function",function:{...}}]
+//    с tool_choice. Сбер её НЕ читает → инструменты игнорировались, и модель
+//    писала вызов ТЕКСТОМ в чат («Выполняю команду» + блок кода), а сервер
+//    не мог его распознать. Теперь формат строго по документации Сбера.
+// =========================================
+const GIGACHAT_FUNCTIONS = TOOLS.map((t: any) => t.function);
+
+// СТРАХОВКА: если Сбер всё же не отдал function_call, но модель написала вызов
+// ТЕКСТОМ (в блоке кода или одной строкой) — перехватываем и выполняем сами.
+function parseTextToolCall(text: string): { name: string, args: any } | null {
+    if (!text || text.length > 600) return null;
+    const names = TOOLS.map((t: any) => t.function.name);
+    const fences = text.match(/```[a-z]*\s*([\s\S]*?)```/gi) || [];
+    const candidates = fences.length
+        ? fences.map((f) => f.replace(/```[a-z]*/gi, "").trim())
+        : [text.trim()];
+    for (const cand of candidates) {
+        for (const nm of names) {
+            const m = cand.match(new RegExp("^" + nm + "\\s*\\(([\\s\\S]*)\\)\\s*$"));
+            if (!m) continue;
+            const raw = (m[1] || "").trim();
+            let args: any = {};
+            if (raw.startsWith("{")) {
+                try { args = JSON.parse(raw); } catch { continue; }
+            } else if (raw) {
+                const s = raw.replace(/^["'`]|["'`]$/g, "").trim();
+                const def = TOOLS.find((t: any) => t.function.name === nm);
+                const req = def?.function?.parameters?.required || [];
+                if (req.length === 1) args[req[0]] = s;
+                else if (req.length === 0) args = {};
+                else continue;
+            }
+            return { name: nm, args };
+        }
+    }
+    return null;
+}
+
+async function callGigaChatTools(messages: any[], requestedModel: string = "", userKey: string = ""): Promise<string> {
+    const token = await gigachatToken(userKey);
+    /* ❗ ОДНА модель, БЕЗ ПЕРЕБОРА: канал 🟣 = GigaChat-2-Max (умеет инструменты). */
+    const model = GIGACHAT_MODEL;
+
+    // Копируем историю, чтобы не мутировать оригинал
+    const history: any[] = JSON.parse(JSON.stringify(messages));
+    /* 🟣 ЛИМИТ ВИТКОВ КАК У АРХИТЕКТОРА (приказ Босса): GigaChat делает ту же
+       работу, значит и шагов с инструментами у него столько же — 20. */
+    const MAX_LOOPS = 20;
+    let weatherCard = "";
+
+    // Приводим историю к формату Сбера: content ВСЕГДА строка,
+    // роль function обязательно с полем name,
+    // у ассистента СОХРАНЯЕМ function_call (иначе Сбер не свяжет
+    // результат инструмента с вызовом и проигнорирует историю).
+    const toClean = (arr: any[]) => arr
+        .filter((m: any) => ["system", "user", "assistant", "function"].includes(m.role))
+        .map((m: any) => {
+            if (m.role === "function") {
+                /* ❗ Сбер требует СТРОГО валидный JSON в content результата функции.
+                   Была ошибка 422 "invalid function result json string", когда мы
+                   отправляли обычную строку. Оборачиваем в { result: ... }. */
+                const raw = typeof m.content === "string" ? m.content : JSON.stringify(m.content ?? "");
+                let isObj = false;
+                try {
+                    const parsed = JSON.parse(raw);
+                    isObj = parsed !== null && typeof parsed === "object";
+                } catch { isObj = false; }
+                const payload = isObj ? raw : JSON.stringify({ result: raw });
+                return { role: "function", name: m.name, content: payload };
+            }
+            const c = m.content;
+            const out: any = {
+                role: m.role,
+                content: typeof c === "string" ? c : (c == null ? "" : JSON.stringify(c)),
+            };
+            if (m.role === "assistant" && m.function_call) out.function_call = m.function_call;
+            return out;
+        });
+
+    for (let loop = 0; loop < MAX_LOOPS; loop++) {
+        // 1. Отправляем запрос с инструментами в формате Сбера (functions)
+        const res = await fetch(GIGACHAT_API_URL, {
+            method: "POST",
+            headers: {
+                "Content-Type": "application/json",
+                "Accept": "application/json",
+                "Authorization": `Bearer ${token}`,
+            },
+            body: JSON.stringify({
+                model,
+                messages: toClean(history),
+                temperature: 0.5,
+                functions: GIGACHAT_FUNCTIONS,
+                function_call: "auto",
+            }),
+            client: getGigaChatClient(),
+            signal: AbortSignal.timeout(FETCH_TIMEOUT),
