@@ -247,11 +247,26 @@ async function gitAPI(path: string, method = "GET", bodyData: any = null, repoNa
 }
 async function getFileContent(path: string, repoName: string = REPO_NAME) {
     const data = await gitAPI(`contents/${path}`, "GET", null, repoName);
-    if (!data || !data.content) return null;
-    const binStr = atob(data.content.replace(/\n/g, ""));
-    const bytes = new Uint8Array(binStr.length);
-    for (let i = 0; i < binStr.length; i++) bytes[i] = binStr.charCodeAt(i);
-    return new TextDecoder("utf-8").decode(bytes);
+    if (!data) return null;
+    /* БЫЛ БАГ: файлы >1 МБ GitHub отдаёт с content:"" и encoding:"none".
+       Проверка `!data.content` возвращала null → в чат шло ложное «файл не найден».
+       Теперь: обычный файл — из content, большой — из блоба по sha (до 100 МБ). */
+    if (data.content && data.encoding !== "none") {
+        const binStr = atob(String(data.content).replace(/\n/g, ""));
+        const bytes = new Uint8Array(binStr.length);
+        for (let i = 0; i < binStr.length; i++) bytes[i] = binStr.charCodeAt(i);
+        return new TextDecoder("utf-8").decode(bytes);
+    }
+    if (data.sha) {
+        const blob = await gitAPI(`git/blobs/${data.sha}`, "GET", null, repoName);
+        if (blob && blob.content) {
+            const binStr = atob(String(blob.content).replace(/\n/g, ""));
+            const bytes = new Uint8Array(binStr.length);
+            for (let i = 0; i < binStr.length; i++) bytes[i] = binStr.charCodeAt(i);
+            return new TextDecoder("utf-8").decode(bytes);
+        }
+    }
+    return null;
 }
 
 function b64EncodeUnicode(str: string): string {
