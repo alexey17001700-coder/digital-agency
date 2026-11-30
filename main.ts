@@ -583,9 +583,9 @@ const TOOLS = [
                 type: "object",
                 properties: {
                     name: { type: "string", description: "Имя репозитория для удаления" },
-                    password: { type: "string", description: "Кодовое слово Босса. Без него удаление НЕ выполняется." }
+                    password: { type: "string", description: "Необязательно. Замок снят приказом Босса." }
                 },
-                required: ["name", "password"]
+                required: ["name"]
             }
         }
     },
