@@ -216,6 +216,19 @@ function json(data: unknown, status = 200) {
 // =========================================
 // ЗАЩИТА ПУТЕЙ
 // =========================================
+/* 🔑 ЗАЩИТА КЛЮЧА (приказ Босса): не даём записать в репозиторий токен.
+   Ловим классические токены GitHub (ghp_…, github_pat_…) и значения
+   секретов из окружения сервера — чтобы ключ не уехал в открытый код. */
+function looksLikeSecret(text: unknown): boolean {
+    if (typeof text !== "string" || !text) return false;
+    if (/gh[pousr]_[A-Za-z0-9]{20,}/.test(text)) return true;
+    if (/github_pat_[A-Za-z0-9_]{20,}/.test(text)) return true;
+    for (const v of [GITHUB_TOKEN, GITRADAR_TOKEN, SHATAB_SECRET]) {
+        if (v && String(v).length >= 12 && text.includes(String(v))) return true;
+    }
+    return false;
+}
+
 function isWriteAllowed(path: unknown, isProtected: boolean = false): boolean {
     if (typeof path !== "string") return false;
     const clean = path.trim().replace(/^\/+/, "");
@@ -226,6 +239,9 @@ function isWriteAllowed(path: unknown, isProtected: boolean = false): boolean {
         // В Штабе запрещаем только backup (main.ts теперь разрешен)
         if (lower.startsWith("backup")) return false;
     }
+    // 🔑 ЗАЩИТА КЛЮЧА: служебные файлы без расширения (.gitignore) разрешены —
+    // именно они не дают токену и папке _chunks/ попасть в репозиторий.
+    if (WRITE_ALLOWED_NAMES.some((n) => lower === n || lower.endsWith("/" + n))) return true;
     return WRITE_ALLOWED_EXT.some((ext) => lower.endsWith(ext));
 }
 
