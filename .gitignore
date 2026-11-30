@@ -1,0 +1,19 @@
+# 🔒 СЕКРЕТЫ И СЛУЖЕБНЫЕ ФАЙЛЫ — НЕ КОММИТИТЬ
+# Токены, ключи, пароли
+.gh_token
+.env
+.env.*
+*.key
+*.pem
+secrets.json
+*_token*
+*_secret*
+
+# Куски больших файлов (read_chunk.sh)
+_chunks/
+
+# Логи и временные файлы
+*.log
+*.tmp
+*.bak
+.DS_Store
