@@ -735,7 +735,42 @@ async function executeTool(name: string, args: any): Promise<string> {
             if (!isReadAllowed(args.path)) return `Ошибка: чтение "${args.path}" запрещено.`;
             const content = await getFileContent(args.path, targetRepo);
             if (content === null) return `Ошибка: файл "${args.path}" не найден в репозитории "${targetRepo}". Если файл лежит в другом репозитории — укажи параметр repo (например "window_calc").`;
+            /* 📖 ЧТЕНИЕ ПО ЧАСТЯМ (приказ Босса): большие файлы (chat.js, main.ts)
+               не влезают в контекст целиком. Переданы start_line/end_line — отдаём
+               ТОЛЬКО эти строки с номерами (как cat -n). Не переданы — первые 500
+               строк и предупреждение, чтобы модель читала дальше по частям. */
+            const allLines = content.split("\n");
+            const hasRange = (typeof args.start_line === "number" && args.start_line > 0) ||
+                             (typeof args.end_line === "number" && args.end_line > 0);
+            if (hasRange) {
+                const from = (typeof args.start_line === "number" && args.start_line > 0) ? Math.floor(args.start_line) : 1;
+                const to = (typeof args.end_line === "number" && args.end_line > 0) ? Math.floor(args.end_line) : allLines.length;
+                const start = Math.max(1, from);
+                const end = Math.min(allLines.length, Math.max(start, to));
+                const slice = allLines.slice(start - 1, end);
+                const numbered = slice.map((ln, i) => `${start + i}\t${ln}`).join("\n");
+                return `Файл "${args.path}" (${targetRepo}), строки ${start}-${end} из ${allLines.length}:\n${numbered}`;
+            }
+            if (allLines.length > 500) {
+                return `Файл слишком большой (${allLines.length} строк). Используй start_line и end_line, чтобы читать дальше.\n\n` +
+                    allLines.slice(0, 500).join("\n");
+            }
             return content;
+        }
+
+        if (name === "search_in_file") {
+            if (!isReadAllowed(args.file_path)) return `Ошибка: чтение "${args.file_path}" запрещено.`;
+            const content = await getFileContent(args.file_path, targetRepo);
+            if (content === null) return `Ошибка: файл "${args.file_path}" не найден в репозитории "${targetRepo}".`;
+            const needle = String(args.search_string || "");
+            if (!needle) return "Ошибка: пустая строка поиска.";
+            const lines = content.split("\n");
+            const hits: string[] = [];
+            for (let i = 0; i < lines.length; i++) {
+                if (lines[i].includes(needle)) hits.push(`${i + 1}\t${lines[i].trim().slice(0, 200)}`);
+            }
+            if (hits.length === 0) return `Совпадений не найдено: "${needle}" в "${args.file_path}".`;
+            return `Найдено ${hits.length} совпадений "${needle}" в "${args.file_path}" (${targetRepo}):\n` + hits.slice(0, 100).join("\n");
         }
 
         if (name === "write_file") {
