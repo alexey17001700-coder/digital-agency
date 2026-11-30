@@ -1218,8 +1218,8 @@ async function callGigaChatTools(messages: any[], requestedModel: string = "", u
     // Копируем историю, чтобы не мутировать оригинал
     const history: any[] = JSON.parse(JSON.stringify(messages));
     /* 🟣 ЛИМИТ ВИТКОВ КАК У АРХИТЕКТОРА (приказ Босса): GigaChat делает ту же
-       работу, значит и шагов с инструментами у него столько же — 20. */
-    const MAX_LOOPS = 20;
+       работу, значит и шагов с инструментами у него столько же — 8 (MAX_AGENT_LOOPS). */
+    const MAX_LOOPS = MAX_AGENT_LOOPS;
     let weatherCard = "";
 
     // Приводим историю к формату Сбера: content ВСЕГДА строка,
