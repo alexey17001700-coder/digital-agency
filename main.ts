@@ -662,10 +662,21 @@ async function executeTool(name: string, args: any): Promise<string> {
     if (isProtected && args.path.startsWith("backup/")) {
         return "Ошибка: запись в папку backup запрещена.";
     }
+    // 🔒 ЗАЩИТА ОТ УНИЧТОЖЕНИЯ ФАЙЛА (был баг): пустой search ломал файл —
+    // includes("") всегда true, а split("").join(replace) вставлял текст между КАЖДЫМ символом.
+    if (typeof args.search !== "string" || args.search.length === 0) {
+        return "Ошибка: пустой фрагмент для поиска — правка отменена (защита от порчи файла).";
+    }
+    // 🔒 ТЕ ЖЕ ПРАВИЛА, ЧТО У write_file: разрешённое расширение и лимит размера.
+    if (!isWriteAllowed(args.path, false)) {
+        return `Ошибка: расширение файла "${args.path}" не разрешено.`;
+    }
+    if (typeof args.replace !== "string") return "Ошибка: поле replace должно быть строкой.";
     const oldCode = await getFileContent(args.path, targetRepo);
     if (!oldCode) return `Ошибка: файл "${args.path}" не найден.`;
     if (!oldCode.includes(args.search)) return `Ошибка: фрагмент для поиска не найден.`;
     const newCode = oldCode.split(args.search).join(args.replace);
+    if (newCode.length > MAX_WRITE_SIZE) return `Ошибка: результат слишком большой (${newCode.length} > ${MAX_WRITE_SIZE}).`;
     await updateFileInRepo(args.path, newCode, targetRepo);
     return `Успех: файл "${args.path}" обновлен в ${targetRepo}.`;
       }
