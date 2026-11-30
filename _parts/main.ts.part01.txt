@@ -1,0 +1,150 @@
+/* ❗ КАНАЛ ERNIE УБРАН (приказ Босса): бесплатные модели через шлюз Zveno
+   больше не используются. В Штабе строго ДВА канала: 🅰️ Zveno (DeepSeek)
+   и 🟣 GigaChat. */
+
+// БЕЛЫЙ СПИСОК РАСШИРЕНИЙ (разрешаем .ts для main.ts)
+const WRITE_ALLOWED_EXT = [
+    ".js", ".css", ".html", ".json", ".md", ".txt", ".xml", ".yaml", ".yml",
+    ".ts", ".py", ".dart", ".sh", ".svg", ".png", ".jpg", ".jpeg", ".ico"
+];
+const WRITE_DENY_NAMES = []; // Разрешаем всё, кроме удаления (проверяется в delete_file)
+const MAX_WRITE_SIZE = 500000;
+
+// 🔒 ЗАМОК РЕПОЗИТОРИЯ ШТАБА УБРАН ПОЛНОСТЬЮ (приказ Босса).
+// Никаких LOCK.json, паролей и запретов правок — Архитектор работает свободно.
+const MAX_TOOL_RESULT = 200000;
+
+// =========================================
+// ЛОГИ ZVENO — в ОТДЕЛЬНЫЙ файл, чтобы не засорять shtab.log
+// Смотреть:  tail -f /root/zveno.log
+// =========================================
+const ZVENO_LOG = Deno.env.get("ZVENO_LOG") || "/root/zveno.log";
+const ZVENO_LOG_MAX = 2 * 1024 * 1024; // 2 МБ — потом обнуляем
+
+function zlog(msg: string) {
+    // Исправлено: заменили фигурные скобки { } на квадратные [ ]
+    const line = `[${new Date().toISOString()}] ${msg}\n`;
+    try {
+        try {
+            const st = Deno.statSync(ZVENO_LOG);
+            if (st.size > ZVENO_LOG_MAX) Deno.writeTextFileSync(ZVENO_LOG, "");
+        } catch (_e) { /* файла ещё нет — ок */ }
+        Deno.writeTextFileSync(ZVENO_LOG, line, { append: true });
+    } catch (_e) { /* нет прав на запись — молча пропускаем */ }
+}
+
+const corsHeaders = {
+    "Access-Control-Allow-Origin": "*",
+    "Access-Control-Allow-Methods": "GET, POST, PUT, PATCH, DELETE, OPTIONS",
+    "Access-Control-Allow-Headers": "Content-Type, X-Shtab-Token, X-Gitradar-Token",
+};
+const FETCH_TIMEOUT = 300000;
+const SEARCH_TIMEOUT = 15000;
+
+function json(data: unknown, status = 200) {
+    return new Response(JSON.stringify(data), {
+        status,
+        headers: { ...corsHeaders, "Content-Type": "application/json" }
+    });
+}
+// =========================================
+// ЗАЩИТА ПУТЕЙ
+// =========================================
+function isWriteAllowed(path: unknown, isProtected: boolean = false): boolean {
+    if (typeof path !== "string") return false;
+    const clean = path.trim().replace(/^\/+/, "");
+    if (!clean || clean.includes("..")) return false;
+
+    const lower = clean.toLowerCase();
+    if (isProtected) {
+        // В Штабе запрещаем только backup (main.ts теперь разрешен)
+        if (lower.startsWith("backup")) return false;
+    }
+    return WRITE_ALLOWED_EXT.some((ext) => lower.endsWith(ext));
+}
+
+function isReadAllowed(path: unknown): boolean {
+    if (typeof path !== "string") return false;
+    const clean = path.trim().replace(/^\/+/, "");
+    if (!clean || clean.includes("..")) return false;
+    if (clean.toLowerCase().startsWith("backup")) return false;
+    return true;
+}
+
+function checkSecret(request: Request): boolean {
+    if (!SHATAB_SECRET) return true;
+    const given = request.headers.get("X-Shtab-Token") || "";
+    return given === SHATAB_SECRET;
+}
+
+async function gitAPI(path: string, method = "GET", bodyData: any = null, repoName: string = REPO_NAME) {
+    const url = `https://api.github.com/repos/${REPO_OWNER}/${repoName}/${path}`;
+    const options: any = {
+        method,
+        signal: AbortSignal.timeout(30000),
+        headers: {
+            "Authorization": `token ${GITHUB_TOKEN}`,
+            "Accept": "application/vnd.github.v3+json",
+            "User-Agent": "DenoDeploy",
+        },
+    };
+    if (bodyData) options.body = JSON.stringify(bodyData);
+    const res = await fetch(url, options);
+    if (res.status === 404) return null;
+    if (!res.ok) throw new Error(`GitHub API error: ${res.status}`);
+    return res.json();
+}
+async function getFileContent(path: string, repoName: string = REPO_NAME) {
+    const data = await gitAPI(`contents/${path}`, "GET", null, repoName);
+    if (!data || !data.content) return null;
+    const binStr = atob(data.content.replace(/\n/g, ""));
+    const bytes = new Uint8Array(binStr.length);
+    for (let i = 0; i < binStr.length; i++) bytes[i] = binStr.charCodeAt(i);
+    return new TextDecoder("utf-8").decode(bytes);
+}
+
+function b64EncodeUnicode(str: string): string {
+    const bytes = new TextEncoder().encode(str);
+    let binStr = "";
+    for (let i = 0; i < bytes.length; i++) binStr += String.fromCharCode(bytes[i]);
+    return btoa(binStr);
+}
+
+async function updateFileInRepo(path: string, content: string, repoName: string = REPO_NAME) {
+    const existing = await gitAPI(`contents/${path}`, "GET", null, repoName);
+    const payload: any = {
+        message: `Auto-update: ${path}`,
+        content: b64EncodeUnicode(content),
+        branch: "main",
+    };
+    if (existing && existing.sha) payload.sha = existing.sha;
+    const res = await gitAPI(`contents/${path}`, "PUT", payload, repoName);
+    if (!res || !res.commit) throw new Error("GitHub не вернул commit");
+    return true;
+}
+
+async function searchInternet(query: string) {
+    const parts: string[] = [];
+    try {
+        const ddgUrl = `https://api.duckduckgo.com/?q=${encodeURIComponent(query)}&format=json&no_html=1&skip_disambig=1`;
+        const ddgRes = await fetch(ddgUrl, { signal: AbortSignal.timeout(SEARCH_TIMEOUT) });
+        const ddgData = await ddgRes.json();
+        if (ddgData.AbstractText) parts.push(`**${ddgData.Heading || query}**: ${ddgData.AbstractText}`);
+        if (Array.isArray(ddgData.RelatedTopics)) {
+            const flat: any[] = [];
+            const walk = (arr: any[]) => arr.forEach((t: any) => {
+                if (Array.isArray(t.Topics)) walk(t.Topics);
+                else if (t.Text) flat.push(t);
+            });
+            walk(ddgData.RelatedTopics);
+            flat.slice(0, 5).forEach((t: any) => parts.push(`- ${t.Text}${t.FirstURL ? ` (${t.FirstURL})` : ""}`));
+        }
+    } catch (e) {}
+
+    if (parts.length === 0) {
+        try {
+            const wikiUrl = `https://ru.wikipedia.org/w/api.php?action=query&list=search&srsearch=${encodeURIComponent(query)}&format=json&utf8=1&srlimit=3`;
+            const wikiRes = await fetch(wikiUrl, { signal: AbortSignal.timeout(SEARCH_TIMEOUT) });
+            const wikiData = await wikiRes.json();
+            if (wikiData.query?.search?.length) {
+                parts.push(`Результаты поиска в Википедии по запросу "${query}":`);
