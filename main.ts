@@ -309,15 +309,18 @@ async function searchInternet(query: string) {
     return parts.join("\n").trim() || "По вашему запросу ничего не найдено.";
     }
 function weatherEmoji(desc: string): string {
+    /* БЫЛ БАГ: проверки шли латинской абракадаброй ("rpoza", "cher", "yasno"),
+       а wttr.in с lang_ru отдаёт описание ПО-РУССКИ («Дождь», «Снег», «Ясно»).
+       Ничего не совпадало — всегда возвращался 🌤️. Теперь ловим и русский, и английский. */
     const d = (desc || "").toLowerCase();
-    if (d.includes("rpoza") || d.includes("thunder")) return "⛈️";
-    if (d.includes("cher") || d.includes("snow") || d.includes("vetter") || d.includes("blizzard")) return "❄️";
-    if (d.includes("mzhneb") || d.includes("drizzle")) return "🌦️";
-    if (d.includes("rain")) return "🌧️";
-    if (d.includes("tuman") || d.includes("mist") || d.includes("fog") || d.includes("maka")) return "🌫️";
-    if (d.includes("oblachno") || d.includes("cloud") || d.includes("macy") || d.includes("overcast")) return "☁️";
-    if (d.includes("convev") || d.includes("scho")) return "🌤️";
-    if (d.includes("yasno") || d.includes("sunny") || d.includes("clear")) return "☀️";
+    if (d.includes("гроза") || d.includes("thunder") || d.includes("storm")) return "⛈️";
+    if (d.includes("снег") || d.includes("snow") || d.includes("метел") || d.includes("пург") || d.includes("blizzard")) return "❄️";
+    if (d.includes("морос") || d.includes("drizzle")) return "🌦️";
+    if (d.includes("дожд") || d.includes("rain")) return "🌧️";
+    if (d.includes("туман") || d.includes("мгла") || d.includes("mist") || d.includes("fog") || d.includes("haze")) return "🌫️";
+    if (d.includes("переменн") || d.includes("partly")) return "🌤️";
+    if (d.includes("пасмур") || d.includes("облач") || d.includes("overcast") || d.includes("cloud")) return "☁️";
+    if (d.includes("ясно") || d.includes("солнеч") || d.includes("sunny") || d.includes("clear")) return "☀️";
     return "🌤️";
 }
 
