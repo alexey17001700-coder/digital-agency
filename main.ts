@@ -1881,7 +1881,8 @@ Deno.serve(async (request) => {
 
         // Определяем, с каким репозиторием работаем
         const targetRepo = (body.repo && typeof body.repo === "string" && body.repo.trim()) ? body.repo.trim() : REPO_NAME;
-        const isProtected = targetRepo === REPO_NAME;
+        // 🔒 Сравнение без учёта регистра: "Digital-Agency" и "digital-agency" — один репозиторий.
+        const isProtected = targetRepo.toLowerCase() === REPO_NAME.toLowerCase();
 
         // РАБОТА С ФАЙЛАМИ (ПРЯМЫЕ ЗАПРОСЫ)
         if (body.updateFile) {
