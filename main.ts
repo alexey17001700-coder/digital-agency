@@ -683,7 +683,7 @@ const TOOLS = [
                     path: { type: "string", description: "Имя файла для удаления (например test1.js)" },
                     repo: { type: "string", description: "Имя репозитория (по умолчанию digital-agency)" }
                 },
-                required: ["path"]
+                required: ["path", "repo"]
             }
         }
     },
