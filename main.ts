@@ -300,6 +300,14 @@ async function getFileContent(path: string, repoName: string = REPO_NAME) {
     return null;
 }
 
+/* 🌳 СТРУКТУРА РЕПОЗИТОРИЯ (приказ Босса): рекурсивное дерево всех файлов и папок.
+   Нужно для get_repo_tree, find_file и search_in_repo — чтобы видеть проект целиком. */
+async function getRepoTree(repoName: string = REPO_NAME) {
+    const data = await gitAPI("git/trees/main?recursive=1", "GET", null, repoName);
+    if (!data || !Array.isArray(data.tree)) return null;
+    return data.tree;
+}
+
 function b64EncodeUnicode(str: string): string {
     const bytes = new TextEncoder().encode(str);
     let binStr = "";
