@@ -1875,12 +1875,12 @@ function trimHistory(messages) {
    по-человечески: на ключе кончились деньги. */
 const BALANCE_ERROR_RE = /(?:insufficient|no\s+credit|out\s+of\s+credit|credit\s+balance|not\s+enough|balance|quota|payment\s+required|billing|402|429|лимит|баланс|пополн|средств|оплат|деньг|закончил|исчерпан)/i;
 function isBalanceError(text) {
-    const s = String(text || '');
-    if (BALANCE_ERROR_RE.test(s)) return true;
-    /* Ключ вписан и канал 🅰️ включён, а сервер отказал — по опыту это
-       деньги/лимит ключа. Показываем Боссу понятную причину, но ответ
-       сервера печатаем как есть — ничего не скрываем. */
-    return (String(selectedAIModel || '') === 'zveno' && !!architectKey());
+    /* БЫЛ БАГ: при выбранном 🅰️ Zveno и вписанном ключе ЛЮБАЯ ошибка
+       (сеть, 500, таймаут, «пустой ответ») объявлялась «на ключе кончились
+       деньги». Теперь «деньги кончились» показываем ТОЛЬКО когда текст ошибки
+       реально про баланс/лимит/оплату — по регулярке. Остальные сбои идут
+       обычной ошибкой с ответом сервера как есть. */
+    return BALANCE_ERROR_RE.test(String(text || ''));
 }
 function balanceErrorMessage(raw) {
     return '💸 **НА КЛЮЧЕ ЗАКОНЧИЛИСЬ ДЕНЬГИ.**\n\n' +
