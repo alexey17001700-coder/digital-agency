@@ -738,7 +738,9 @@ if (name === "create_github_repo") {
             const repo = String(args.name).trim();
             if (!repo) return `Ошибка: не указано имя репозитория.`;
             // 🔒 ЕДИНСТВЕННАЯ ЗАЩИТА (приказ Босса): Штаб и калькулятор окон.
-            if (repo === "digital-agency" || repo === "window_calc") {
+            // Без учёта регистра: "Digital-Agency" не должен обойти защиту.
+            const repoLower = repo.toLowerCase();
+            if (repoLower === "digital-agency" || repoLower === "window_calc") {
                 return `Ошибка: удаление "${repo}" запрещено (защищённый репозиторий).`;
             }
             try {
