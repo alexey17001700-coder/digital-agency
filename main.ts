@@ -562,7 +562,7 @@ const TOOLS = [
                     path: { type: "string", description: "Путь к файлу (например style.css или lib/main.dart)" },
                     repo: { type: "string", description: "Имя репозитория: digital-agency (по умолчанию), window_calc или любой другой" }
                 },
-                required: ["path"]
+                required: ["path", "repo"]
             }
         }
     },
