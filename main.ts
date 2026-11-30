@@ -718,6 +718,82 @@ const TOOLS = [
                 required: ["repo"]
             }
         }
+    },
+    {
+        type: "function",
+        function: {
+            name: "search_in_repo",
+            description: "Ищет строку по ВСЕМ файлам репозитория сразу. Возвращает путь, номер строки и её содержимое. Можно ограничить папкой через path.",
+            parameters: {
+                type: "object",
+                properties: {
+                    search_string: { type: "string", description: "Строка для поиска" },
+                    path: { type: "string", description: "Папка для поиска (необязательно)" },
+                    repo: { type: "string", description: "Имя репозитория (по умолчанию digital-agency)" }
+                },
+                required: ["search_string", "repo"]
+            }
+        }
+    },
+    {
+        type: "function",
+        function: {
+            name: "find_file",
+            description: "Ищет файлы по маске имени (например *.ts, chat*, main.*) по всей структуре папок. Возвращает список путей.",
+            parameters: {
+                type: "object",
+                properties: {
+                    mask: { type: "string", description: "Маска имени файла (например *.ts)" },
+                    repo: { type: "string", description: "Имя репозитория (по умолчанию digital-agency)" }
+                },
+                required: ["mask", "repo"]
+            }
+        }
+    },
+    {
+        type: "function",
+        function: {
+            name: "get_file_info",
+            description: "Возвращает размер файла (в байтах), количество строк и дату последнего коммита. Сначала узнай размер — потом решай, читать целиком или по частям.",
+            parameters: {
+                type: "object",
+                properties: {
+                    file_path: { type: "string", description: "Путь к файлу" },
+                    repo: { type: "string", description: "Имя репозитория (по умолчанию digital-agency)" }
+                },
+                required: ["file_path", "repo"]
+            }
+        }
+    },
+    {
+        type: "function",
+        function: {
+            name: "get_repo_tree",
+            description: "Возвращает структуру папок и файлов репозитория в виде дерева (только имена, без содержимого).",
+            parameters: {
+                type: "object",
+                properties: {
+                    repo: { type: "string", description: "Имя репозитория (по умолчанию digital-agency)" }
+                },
+                required: ["repo"]
+            }
+        }
+    },
+    {
+        type: "function",
+        function: {
+            name: "extract_function",
+            description: "Извлекает и возвращает только код указанной функции (от сигнатуры до закрывающей скобки).",
+            parameters: {
+                type: "object",
+                properties: {
+                    file_path: { type: "string", description: "Путь к файлу" },
+                    function_name: { type: "string", description: "Имя функции" },
+                    repo: { type: "string", description: "Имя репозитория (по умолчанию digital-agency)" }
+                },
+                required: ["file_path", "function_name", "repo"]
+            }
+        }
     }
 ];
 
