@@ -747,6 +747,7 @@ async function executeTool(name: string, args: any): Promise<string> {
         return `Ошибка: расширение файла "${args.path}" не разрешено.`;
     }
     if (typeof args.replace !== "string") return "Ошибка: поле replace должно быть строкой.";
+    if (looksLikeSecret(args.replace)) return "Ошибка: в правке найден секрет (токен) — запись отменена (защита ключа).";
     const oldCode = await getFileContent(args.path, targetRepo);
     if (!oldCode) return `Ошибка: файл "${args.path}" не найден.`;
     if (!oldCode.includes(args.search)) return `Ошибка: фрагмент для поиска не найден.`;
