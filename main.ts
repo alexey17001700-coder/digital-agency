@@ -578,7 +578,7 @@ const TOOLS = [
                     content: { type: "string", description: "ПОЛНЫЙ новый код файла" },
                     repo: { type: "string", description: "Имя репозитория (по умолчанию digital-agency)" }
                 },
-                required: ["path", "content"]
+                required: ["path", "content", "repo"]
             }
         }
     },
