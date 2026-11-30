@@ -1479,7 +1479,7 @@ async function callDuet(messages: any[], userKeys: any, gcKey: string): Promise<
        ШАГ 7 🅰️ Zveno    — проверка замечаний
        ШАГ 8 🅰️ Zveno    — ФИНАЛ: делает работу, инструменты ВКЛЮЧЕНЫ
        Шаги 1–7 идут БЕЗ инструментов и с жёстким лимитом токенов — бюджет цел.
-       Предел DUET_MAX_STEPS = 8: цикл конечный, ответ в него не возвращается. */
+       Предел — 8 шагов: цикл конечный, ответ в него не возвращается. */
     const question = lastUserText(messages);
     const lines: { who: string, text: string }[] = [];
     let lastErr = "";
