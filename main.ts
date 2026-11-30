@@ -637,7 +637,8 @@ async function executeTool(name: string, args: any): Promise<string> {
     try {
         // Определяем репозиторий (любой, который укажет ИИ)
         const targetRepo = (args.repo && typeof args.repo === "string" && args.repo.trim()) ? args.repo.trim() : REPO_NAME;
-        const isProtected = targetRepo === REPO_NAME;
+        // 🔒 Без учёта регистра: "Digital-Agency" и "digital-agency" — один и тот же репозиторий.
+        const isProtected = targetRepo.toLowerCase() === REPO_NAME.toLowerCase();
 
         if (name === "read_file") {
             if (!isReadAllowed(args.path)) return `Ошибка: чтение "${args.path}" запрещено.`;
