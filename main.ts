@@ -960,7 +960,7 @@ async function runVisionTest(userKey: string = ""): Promise<string> {
 // =========================================
 // ЗАПРОС К ZVENO (ТЕКСТ И ИНСТРУМЕНТЫ)
 // =========================================
-async function callZvenoAI(messages: any[], userKeys: any = {}, isBoss: boolean = false, requestedModel: string = ""): Promise<string> {
+async function callZvenoAI(messages: any[], userKeys: any = {}, isBoss: boolean = false): Promise<string> {
     /* 🅰️ КАНАЛ ZVENO — ЛИНЕЙНО, БЕЗ ПЕРЕБОРА И БЕЗ РЕЗЕРВОВ.
        Ключ ВСЕГДА серверный: ZVENO_API_KEY из /root/.env. В коде ключей НЕТ.
        Босс в Штабе вводит кодовое слово ("zveno") — оно лишь подтверждает
