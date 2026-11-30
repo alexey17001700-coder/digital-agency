@@ -379,11 +379,17 @@ window.applyGigaChatButton = applyGigaChatButton;
    отчёт: какая vision-модель шлюза ZvenoAI ответила, какая отказала и почему.
    Нужна, чтобы не гадать, почему фото не разобрано, а видеть причину. */
 async function runVisionTest() {
-    renderMessage('👁 *[Зрение: проверяю vision-модели шлюза Zveno…]*', 'director', 'Оркестратор');
+    renderMessage('👁 *[Зрение: проверяю канал GigaChat…]*', 'director', 'Оркестратор');
     try {
+        /* БЫЛ БАГ: ключ из поля ⚙️ не уходил на сервер — тест всегда шёл
+           серверным GIGACHAT_KEY, и мёртвый ключ Босса «проходил» проверку.
+           Теперь отправляем ключ GigaChat из поля ⚙️ (shtabModelKeys.gigachat). */
+        let vKeys = {};
+        try { vKeys = JSON.parse(localStorage.getItem('shtabUserKeys')) || {}; } catch (e) {}
+        if (typeof modelKey === 'function') { const gk = modelKey('gigachat'); if (gk) vKeys.gigachat = gk; }
         const res = await fetch(PROXY, {
             method: 'POST', headers: { 'Content-Type': 'application/json' },
-            body: JSON.stringify({ visionTest: true })
+            body: JSON.stringify({ visionTest: true, userKeys: vKeys })
         });
         const data = await res.json();
         const txt = (data && data.answer) ? String(data.answer) : ('❌ Ошибка: ' + ((data && data.error) || res.status));
