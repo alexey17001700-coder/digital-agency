@@ -913,6 +913,7 @@ const HackTerminal = (() => {
         handle.addEventListener('touchstart', e => { if (e.target.closest('.ht-close')) return; const t = e.touches[0]; start(t.clientX, t.clientY); }, { passive: true });
         document.addEventListener('touchmove', e => { if (!dragging) return; const t = e.touches[0]; move(t.clientX, t.clientY); e.preventDefault(); }, { passive: false });
         document.addEventListener('touchend', end);
+        window.addEventListener('resize', clampToViewport);
     }
 
     // 🕶️ РЕЖИМ ХАКЕРА: включается кнопкой или при открытии терминала.
