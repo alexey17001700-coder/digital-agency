@@ -146,7 +146,7 @@ function withEconomy(systemPrompt: string, isHackerMode = false): string {
     if (out.indexOf("ЖЁСТКИЙ ЛИМИТ ВИТКОВ") === -1) {
         out = out ? out + "\n\n" + TURNS_PROMPT : TURNS_PROMPT;
     }
-    if (out.indexOf("РЕЖИМ «ХАКЕР»") === -1) {
+    if (isHackerMode && out.indexOf("РЕЖИМ «ХАКЕР»") === -1) {
         out = out ? out + "\n\n" + HACKER_PROMPT : HACKER_PROMPT;
     }
     return out;
