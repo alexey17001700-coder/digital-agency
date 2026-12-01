@@ -135,7 +135,7 @@ const HACKER_PROMPT = `[СИСТЕМА: РЕЖИМ «ХАКЕР» — ИГРА-�
 
 /* Приклеивает блоки анти-вранья, экономии и лимита витков к системному промту канала.
    Дублей не ставит: проверка по заголовкам блоков. */
-function withEconomy(systemPrompt: string): string {
+function withEconomy(systemPrompt: string, isHackerMode = false): string {
     let out = systemPrompt || "";
     if (out.indexOf("АНТИ-ВРАНЬЁ") === -1) {
         out = out ? out + "\n\n" + ANTI_LIE_PROMPT : ANTI_LIE_PROMPT;
