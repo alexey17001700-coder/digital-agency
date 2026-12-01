@@ -194,8 +194,8 @@
             const move = e => {
                 if (!rz) return;
                 const p = pt(e);
-                el.style.width = Math.max(280, sw + p.clientX - sx) + 'px';
-                el.style.height = Math.max(300, sh + p.clientY - sy) + 'px';
+                el.style.width = Math.max(260, Math.min(window.innerWidth - 8, sw + p.clientX - sx)) + 'px';
+                el.style.height = Math.max(240, Math.min(window.innerHeight - 8, sh + p.clientY - sy)) + 'px';
             };
             const up = () => { rz = false; };
             handle.addEventListener('mousedown', down);
