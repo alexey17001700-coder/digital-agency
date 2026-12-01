@@ -857,17 +857,26 @@ const HackTerminal = (() => {
 
     function el(id) { return document.getElementById(id); }
     function isOpen() { const t = el('hack-terminal'); return !!t && t.classList.contains('open'); }
+    // 📐 Держим окно внутри экрана: после перетаскивания и при ресайзе.
+    function clampToViewport() {
+        const t = el('hack-terminal'); if (!t || !t.style.left) return;
+        const w = t.offsetWidth, h = t.offsetHeight;
+        const maxL = Math.max(0, window.innerWidth - w);
+        const maxT = Math.max(0, window.innerHeight - h);
+        const l = Math.max(0, Math.min(maxL, parseFloat(t.style.left) || 0));
+        const tp = Math.max(0, Math.min(maxT, parseFloat(t.style.top) || 0));
+        t.style.left = l + 'px'; t.style.top = tp + 'px';
+    }
+
     function open() {
         const t = el('hack-terminal');
         if (t) {
+            // Выносим окно прямо в body: внутри .main-content (overflow: hidden)
+            // fixed-окно может обрезаться и уезжать за границу. В body оно всегда
+            // привязано к экрану, а скролл живёт внутри .ht-screen.
+            if (t.parentElement !== document.body) document.body.appendChild(t);
             t.classList.add('open'); t.setAttribute('aria-hidden', 'false');
-            // Если окно уже таскали — не даём ему оказаться за краем экрана
-            if (t.style.left) {
-                const w = t.offsetWidth, h = t.offsetHeight;
-                const l = Math.max(0, Math.min(window.innerWidth - w, parseFloat(t.style.left) || 0));
-                const tp = Math.max(0, Math.min(window.innerHeight - h, parseFloat(t.style.top) || 0));
-                t.style.left = l + 'px'; t.style.top = tp + 'px';
-            }
+            clampToViewport();
         }
         initDrag();
     }
