@@ -261,63 +261,6 @@
             updateNexusBadge();
         });
 
-        // Кнопка «📜 Журнал» в верхней панели: открывает плавающее окно с
-        // журналом диалога Босс↔Архитектор. Читает DIALOG_LOG.md с GitHub —
-        // поэтому записи видны с ЛЮБОГО устройства, а не только с этого.
-        const DIALOG_LOG_URL = 'https://raw.githubusercontent.com/alexey17001700-coder/digital-agency/main/DIALOG_LOG.md';
-        window.openDialogLog = function () {
-            const existing = document.getElementById('dialog-log-float');
-            if (existing) { existing.remove(); return; }   // повторный клик — закрыть
-
-            const win = document.createElement('div');
-            win.id = 'dialog-log-float';
-            win.innerHTML =
-                '<div class="dl-head" id="dl-head">' +
-                    '<span>📜 Журнал диалога</span>' +
-                    '<span>' +
-                        '<button id="dl-reload" title="Обновить">⟳</button>' +
-                        '<button id="dl-close" title="Закрыть">✕</button>' +
-                    '</span>' +
-                '</div>' +
-                '<div class="dl-body" id="dl-body">Загрузка журнала…</div>' +
-                '<div class="dl-resize" id="dl-resize" title="Потяни, чтобы изменить размер"></div>';
-            document.body.appendChild(win);
-
-            const dlClose = document.getElementById('dl-close');
-            const dlReload = document.getElementById('dl-reload');
-            ['mousedown', 'touchstart', 'pointerdown'].forEach(ev => {
-                dlClose.addEventListener(ev, e => e.stopPropagation());
-                dlReload.addEventListener(ev, e => e.stopPropagation());
-            });
-            dlClose.addEventListener('click', e => { e.stopPropagation(); win.remove(); });
-            dlReload.addEventListener('click', e => { e.stopPropagation(); loadDialogLog(); });
-
-            makeNexusDraggable(win, document.getElementById('dl-head'));
-            makeNexusResizable(win, document.getElementById('dl-resize'));
-            loadDialogLog();
-        };
-
-        async function loadDialogLog() {
-            const body = document.getElementById('dl-body');
-            if (!body) return;
-            body.textContent = 'Загрузка журнала…';
-            try {
-                const res = await fetch(DIALOG_LOG_URL + '?t=' + Date.now(), { cache: 'no-store' });
-                if (!res.ok) throw new Error('HTTP ' + res.status);
-                const md = await res.text();
-                if (typeof marked !== 'undefined') {
-                    const html = marked.parse(md);
-                    body.innerHTML = (typeof DOMPurify !== 'undefined') ? DOMPurify.sanitize(html) : html;
-                } else {
-                    body.textContent = md;
-                }
-            } catch (err) {
-                body.innerHTML = '⚠️ Не удалось загрузить журнал.<br><br>Проверь интернет или открой напрямую:<br>' +
-                    '<a href="' + DIALOG_LOG_URL + '" target="_blank">' + DIALOG_LOG_URL + '</a><br><br>' +
-                    '<small>' + err.message + '</small>';
-            }
-        }
-
         // Кнопка «Голоса» в панели: если voice.js ещё не загрузился —
         // не молчим, а честно сообщаем. Как только voice.js выполнится,
         // он переопределит openVoiceLab на настоящую лабораторию.
