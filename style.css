@@ -311,6 +311,7 @@ button.send-btn.stop-active { background: #ff0055; color: #fff; animation: pulse
     box-shadow: 0 0 14px rgba(255, 0, 0, 0.55), 0 12px 40px rgba(0, 0, 0, 0.7);
 }
 .ht-status {
+    flex: 0 0 auto;
     display: flex; align-items: center; justify-content: space-between; gap: 8px;
     padding: 6px 10px; background: #0a0a0a;
     border-bottom: 1px solid rgba(0, 255, 0, 0.3);
