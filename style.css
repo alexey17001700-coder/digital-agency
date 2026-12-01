@@ -349,5 +349,5 @@ button.send-btn.stop-active { background: #ff0055; color: #fff; animation: pulse
 @keyframes htBlink { 0%, 50% { opacity: 1; } 50.01%, 100% { opacity: 0; } }
 @keyframes htAlert { from { opacity: 1; } to { opacity: 0.55; } }
 @media (max-width: 480px) {
-    .hack-terminal { right: 8px; left: 8px; bottom: 8px; width: auto; height: 52vh; }
+    .hack-terminal { right: 8px; left: 8px; bottom: 8px; width: auto; max-width: none; height: 50vh; max-height: 50vh; }
 }
