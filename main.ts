@@ -1477,8 +1477,16 @@ async function callZvenoAI(messages: any[], userKeys: any = {}, isBoss: boolean 
 
         if (msg.tool_calls && msg.tool_calls.length > 0) {
             currentMessages.push(msg);
+            let hackCmdUsed = false; // 🎮 РЕЖИМ ХАКЕРА: ровно ОДНА команда за ответ (жёсткий лимит на бэкенде)
             for (const tc of msg.tool_calls) {
                 const fnName = tc.function.name;
+                if (fnName === "execute_hack_command") {
+                    if (hackCmdUsed) {
+                        currentMessages.push({ role: "tool", tool_call_id: tc.id, content: "Отклонено: разрешена РОВНО ОДНА команда за ответ. Проанализируй результат и дождись команды Босса 'продолжай'." });
+                        continue;
+                    }
+                    hackCmdUsed = true;
+                }
                 let fnArgs: any = {};
                 try {
                     fnArgs = JSON.parse(tc.function.arguments || "{}");
