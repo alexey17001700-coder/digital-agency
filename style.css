@@ -289,3 +289,60 @@ button.send-btn.stop-active { background: #ff0055; color: #fff; animation: pulse
 .chat-thumbnail.expanded { position: fixed; top: 50%; left: 50%; transform: translate(-50%, -50%) scale(1); max-width: 95vw; max-height: 95vh; z-index: 9999; box-shadow: 0 0 30px rgba(0,0,0,0.9); cursor: zoom-out; }
 
 /* Панель Помощника удалена — в Штабе один чат (Архитектор). */
+
+/* =========================================
+   🎮 ТЕРМИНАЛ ВЗЛОМА (симуляция, приказ Босса)
+   ========================================= */
+.hack-terminal {
+    position: fixed; right: 16px; bottom: 16px;
+    width: min(560px, 94vw); height: min(420px, 60vh);
+    background: #050505;
+    border: 1px solid rgba(0, 255, 0, 0.45);
+    border-radius: 10px;
+    box-shadow: 0 0 10px rgba(0, 255, 0, 0.3), 0 12px 40px rgba(0, 0, 0, 0.7);
+    z-index: 99990; display: none; flex-direction: column; overflow: hidden;
+    font-family: 'VT323', 'Courier New', Consolas, monospace;
+}
+.hack-terminal.open { display: flex; }
+.hack-terminal.lockdown {
+    border-color: #ff2b2b;
+    box-shadow: 0 0 14px rgba(255, 0, 0, 0.55), 0 12px 40px rgba(0, 0, 0, 0.7);
+}
+.ht-status {
+    display: flex; align-items: center; justify-content: space-between; gap: 8px;
+    padding: 6px 10px; background: #0a0a0a;
+    border-bottom: 1px solid rgba(0, 255, 0, 0.3);
+    color: #00ff00; font-size: 14px; letter-spacing: 0.5px;
+}
+.hack-terminal.lockdown .ht-status {
+    background: #2a0000; border-bottom-color: #ff2b2b; color: #ff4d4d;
+    animation: htAlert 0.6s infinite alternate;
+}
+.ht-status-text { white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+.ht-close {
+    background: transparent; border: 1px solid rgba(0, 255, 0, 0.4); color: #00ff00;
+    border-radius: 5px; cursor: pointer; font-size: 12px; line-height: 1; padding: 3px 7px;
+}
+.ht-close:hover { background: #00ff00; color: #000; }
+.ht-screen { position: relative; flex: 1 1 auto; overflow-y: auto; padding: 10px 12px; background: #050505; }
+/* CRT-монитор: полупрозрачные scanlines поверх экрана */
+.ht-screen::after {
+    content: ""; position: absolute; inset: 0; pointer-events: none;
+    background: repeating-linear-gradient(to bottom,
+        rgba(0, 255, 0, 0.05) 0px, rgba(0, 255, 0, 0.05) 1px,
+        transparent 1px, transparent 3px);
+    mix-blend-mode: screen;
+}
+.ht-output { white-space: pre-wrap; word-break: break-word; font-size: 15px; line-height: 1.35; color: #ffffff; }
+.ht-output .ht-cmd { color: #00ff00; }
+.ht-output .ht-err { color: #ff3b3b; }
+.ht-output .ht-sys { color: #ffffff; }
+.ht-output .ht-ok { color: #7dff7d; }
+.ht-line { font-size: 15px; color: #00ff00; }
+.ht-prompt { color: #00ff00; }
+.ht-cursor { color: #00ff00; animation: htBlink 1s steps(1) infinite; }
+@keyframes htBlink { 0%, 50% { opacity: 1; } 50.01%, 100% { opacity: 0; } }
+@keyframes htAlert { from { opacity: 1; } to { opacity: 0.55; } }
+@media (max-width: 480px) {
+    .hack-terminal { right: 8px; left: 8px; bottom: 8px; width: auto; height: 52vh; }
+}
