@@ -956,7 +956,7 @@ const HackTerminal = (() => {
     function reset() { alertLevel = 0; status = 'SECURE'; locked = false; renderStatus(); }
 
     renderStatus();
-    return { open, close, toggle, feed, setStatus, lockdown, reset, clear, writeLine, typeLine };
+    return { open, close, toggle, feed, setStatus, lockdown, reset, clear, writeLine, typeLine, isActive, setHackerMode };
 })();
 window.HackTerminal = HackTerminal;
 
