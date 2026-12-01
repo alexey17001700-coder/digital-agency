@@ -71,6 +71,16 @@
       background: #ff0055; color: #fff; border-radius: 9px;
       font: 700 10px monospace; line-height: 16px; text-align: center;
     }
+    /* Всплывашка о новом сообщении */
+    #nc-toast {
+      position: fixed; top: 12px; right: 12px; z-index: 100000;
+      max-width: 300px; background: #00242e; color: #dff;
+      border: 1px solid #00e5ff; border-radius: 10px; padding: 10px 14px;
+      font: 12px/1.4 monospace; box-shadow: 0 6px 24px rgba(0,229,255,.35);
+      opacity: 0; transform: translateY(-8px); transition: opacity .25s, transform .25s;
+      pointer-events: none; word-break: break-word;
+    }
+    #nc-toast.on { opacity: 1; transform: translateY(0); }
     </style>
     <script>
         const timestamp = new Date().getTime();
