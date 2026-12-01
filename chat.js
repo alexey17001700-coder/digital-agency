@@ -52,7 +52,7 @@ let lastSendSuccess = false;   // пришёл ли ответ — от этог
    единого sendStartTime. */
 let sendTimerLoop = null;
 let sendStartTime = 0;
-const TIMER_MAX_MS = 330000;   // 330 с — предел одиночного запроса (совпадает с таймаутом): выше не растёт
+const TIMER_MAX_MS = 500000;   // 500 с — предел одиночного запроса (совпадает с таймаутом): выше не растёт
 /* ⚡ ДУЭТ: сервер гонит цепочку из 8 шагов (7 коротких + финал) — времени нужно больше. */
 const DUET_TIMEOUT_MS = 630000;   // 630 с — предел дуэта (8 шагов + запас)
 function turnLimitMs() { return (typeof duetEnabled === 'function' && duetEnabled()) ? DUET_TIMEOUT_MS : TIMER_MAX_MS; }
