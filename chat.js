@@ -861,6 +861,26 @@ const HackTerminal = (() => {
     function close() { const t = el('hack-terminal'); if (t) { t.classList.remove('open'); t.setAttribute('aria-hidden', 'true'); } }
     function toggle() { isOpen() ? close() : open(); }
 
+    // 🕶️ РЕЖИМ ХАКЕРА: включается кнопкой или при открытии терминала.
+    // Флаг уходит на сервер (isHackerMode) — только тогда ИИ играет Хакера.
+    function isActive() { return hackerMode; }
+    function setHackerMode(on) {
+        hackerMode = !!on;
+        const btn = el('btnHackMode');
+        if (btn) {
+            btn.style.background = hackerMode ? '#00ff00' : '';
+            btn.style.color = hackerMode ? '#050505' : '#00ff00';
+            btn.textContent = hackerMode ? '🕶️ Режим Хакера: ВКЛ' : '🕶️ Режим Хакера';
+        }
+        if (hackerMode) {
+            open();
+            reset();
+            writeLine('Соединение установлено. Ожидание команд...', 'ht-sys');
+        } else {
+            close();
+        }
+    }
+
     function renderStatus() {
         const bar = el('htStatusText'); if (!bar) return;
         bar.textContent = `[ TARGET: ${targetIP} | ALERT LEVEL: ${alertLevel}% | STATUS: ${status} ]`;
