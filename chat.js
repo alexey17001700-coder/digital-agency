@@ -1355,7 +1355,10 @@ function typeMessage(fullText, sender, agentName, onComplete) {
     // НАДЗИРАТЕЛЬ: агент печатает ответ — он жив, передавать задачу некому.
     if (typeof window.supNoteActivity === 'function') window.supNoteActivity();
     // 🎮 РЕЖИМ ХАКЕРА: дублируем команды/ответы системы в терминал.
-    if (window.HackTerminal && window.HackTerminal.isActive && window.HackTerminal.isActive()) window.HackTerminal.feed(fullText);
+    if (window.HackTerminal && window.HackTerminal.isActive && window.HackTerminal.isActive()) {
+        window.HackTerminal.feed(fullText);
+        fullText = window.HackTerminal.chatOnly(fullText);
+    }
     const div = document.createElement('div'); div.className = 'chat-msg msg-' + sender;
     const shareBtn = document.createElement('button'); shareBtn.className = 'share-btn'; shareBtn.innerText = '📤'; shareBtn.onclick = () => shareMessage(fullText); div.appendChild(shareBtn);
     if (sender === 'director') {
