@@ -857,9 +857,41 @@ const HackTerminal = (() => {
 
     function el(id) { return document.getElementById(id); }
     function isOpen() { const t = el('hack-terminal'); return !!t && t.classList.contains('open'); }
-    function open() { const t = el('hack-terminal'); if (t) { t.classList.add('open'); t.setAttribute('aria-hidden', 'false'); } }
+    function open() { const t = el('hack-terminal'); if (t) { t.classList.add('open'); t.setAttribute('aria-hidden', 'false'); } initDrag(); }
     function close() { const t = el('hack-terminal'); if (t) { t.classList.remove('open'); t.setAttribute('aria-hidden', 'true'); } }
     function toggle() { isOpen() ? close() : open(); }
+
+    // 🖐️ ПЕРЕТАСКИВАНИЕ ОКНА: тянем за панель статуса (мышь + тач).
+    // Позиция переключается на left/top, ограничивается рамками экрана.
+    let dragInit = false;
+    function initDrag() {
+        const term = el('hack-terminal'); if (!term || dragInit) return;
+        const handle = el('htStatus'); if (!handle) return;
+        dragInit = true;
+        let sx = 0, sy = 0, ox = 0, oy = 0, dragging = false;
+        function start(x, y) {
+            const r = term.getBoundingClientRect();
+            term.style.left = r.left + 'px'; term.style.top = r.top + 'px';
+            term.style.right = 'auto'; term.style.bottom = 'auto';
+            sx = x; sy = y; ox = r.left; oy = r.top; dragging = true;
+            document.body.style.userSelect = 'none';
+        }
+        function move(x, y) {
+            if (!dragging) return;
+            const w = term.offsetWidth, h = term.offsetHeight;
+            let nl = ox + (x - sx), nt = oy + (y - sy);
+            nl = Math.max(0, Math.min(window.innerWidth - w, nl));
+            nt = Math.max(0, Math.min(window.innerHeight - h, nt));
+            term.style.left = nl + 'px'; term.style.top = nt + 'px';
+        }
+        function end() { dragging = false; document.body.style.userSelect = ''; }
+        handle.addEventListener('mousedown', e => { if (e.target.closest('.ht-close')) return; start(e.clientX, e.clientY); e.preventDefault(); });
+        document.addEventListener('mousemove', e => move(e.clientX, e.clientY));
+        document.addEventListener('mouseup', end);
+        handle.addEventListener('touchstart', e => { if (e.target.closest('.ht-close')) return; const t = e.touches[0]; start(t.clientX, t.clientY); }, { passive: true });
+        document.addEventListener('touchmove', e => { if (!dragging) return; const t = e.touches[0]; move(t.clientX, t.clientY); e.preventDefault(); }, { passive: false });
+        document.addEventListener('touchend', end);
+    }
 
     // 🕶️ РЕЖИМ ХАКЕРА: включается кнопкой или при открытии терминала.
     // Флаг уходит на сервер (isHackerMode) — только тогда ИИ играет Хакера.
