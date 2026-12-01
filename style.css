@@ -313,7 +313,9 @@ button.send-btn.stop-active { background: #ff0055; color: #fff; animation: pulse
     padding: 6px 10px; background: #0a0a0a;
     border-bottom: 1px solid rgba(0, 255, 0, 0.3);
     color: #00ff00; font-size: 14px; letter-spacing: 0.5px;
+    cursor: move; user-select: none; touch-action: none;
 }
+.ht-status:active { background: #101010; }
 .hack-terminal.lockdown .ht-status {
     background: #2a0000; border-bottom-color: #ff2b2b; color: #ff4d4d;
     animation: htAlert 0.6s infinite alternate;
