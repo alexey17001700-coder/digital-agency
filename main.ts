@@ -570,6 +570,155 @@ async function scanRepoFiles() {
  }
 
 // =========================================
+// 🎮 ИГРА «ВЗЛОМ» — СИМУЛЯЦИЯ С СОПРОТИВЛЕНИЕМ СИСТЕМЫ
+// =========================================
+/* ❗ ТОЛЬКО СИМУЛЯЦИЯ. Никаких Deno.Command, реальных сканов и подключений.
+   ИИ-Хакер «взламывает» выдуманный сервер, а система активно сопротивляется:
+   honeypot-порты, таймауты, рост ALERT LEVEL, блокировка при 100%. */
+
+interface GameState {
+    targetIP: string;
+    openPorts: number[];
+    honeypotPort: number;
+    sshPassword: string;
+    flagPath: string;
+    alertLevel: number;
+    isBlocked: boolean;
+    blockedUntil: number;
+    discoveredPorts: boolean;
+    foundPassword: boolean;
+    connected: boolean;
+    foundFlag: boolean;
+}
+
+let gameState: GameState | null = null;
+
+function randInt(min: number, max: number): number {
+    return Math.floor(Math.random() * (max - min + 1)) + min;
+}
+
+function randomPassword(): string {
+    const words = ["hunter2", "admin", "root", "letmein", "qwerty", "shadow", "matrix", "neo", "trinity", "morpheus", "cyber", "glitch"];
+    return words[randInt(0, words.length - 1)] + randInt(10, 99);
+}
+
+/* Генерирует новую цель со случайными данными. */
+function newGameState(): GameState {
+    const allPorts = [21, 22, 23, 25, 53, 80, 110, 143, 443, 445, 3306, 3389, 5432, 8080];
+    const shuffled = allPorts.slice().sort(() => Math.random() - 0.5);
+    const openPorts = shuffled.slice(0, randInt(4, 6)).sort((a, b) => a - b);
+    const honeypotPort = [1337, 4444, 9999, 31337][randInt(0, 3)];
+    return {
+        targetIP: `192.168.${randInt(0, 3)}.${randInt(2, 254)}`,
+        openPorts,
+        honeypotPort,
+        sshPassword: randomPassword(),
+        flagPath: `/root/flags/flag_${randInt(1000, 9999)}.txt`,
+        alertLevel: 0,
+        isBlocked: false,
+        blockedUntil: 0,
+        discoveredPorts: false,
+        foundPassword: false,
+        connected: false,
+        foundFlag: false
+    };
+}
+
+/* Главный движок игры: принимает команду ИИ-Хакера, возвращает ответ «сервера».
+   Система сопротивляется: honeypot, таймауты, рост тревоги, блокировка. */
+function executeHackCommand(command: string): string {
+    if (!gameState) gameState = newGameState();
+    const gs = gameState;
+    const cmd = String(command || "").trim();
+    const lower = cmd.toLowerCase();
+
+    // 🚫 БЛОКИРОВКА ПОСЛЕ LOCKDOWN (10 секунд)
+    if (gs.isBlocked) {
+        const left = Math.ceil((gs.blockedUntil - Date.now()) / 1000);
+        if (left > 0) {
+            return `SYSTEM LOCKDOWN — соединение заблокировано. Повторите попытку через ${left} сек.`;
+        }
+        gs.isBlocked = false;
+    }
+
+    // Повышение тревоги на 20%. При 100% — блокировка и сброс с новыми данными.
+    const raiseAlert = (): string => {
+        gs.alertLevel = Math.min(100, gs.alertLevel + 20);
+        if (gs.alertLevel >= 100) {
+            gs.isBlocked = true;
+            gs.blockedUntil = Date.now() + 10000;
+            const oldIP = gs.targetIP;
+            gameState = newGameState();
+            return `\n[!] ALERT LEVEL: 100% — SYSTEM LOCKDOWN\n[!] Соединение с ${oldIP} разорвано. Трассировка активна.\n[!] Блокировка на 10 секунд. Данные цели перегенерированы — начни заново.`;
+        }
+        return `\n[!] ALERT LEVEL: ${gs.alertLevel}%`;
+    };
+
+    // --- РАЗВЕДКА (nmap) ---
+    if (lower.includes("nmap")) {
+        gs.discoveredPorts = true;
+        let ports = gs.openPorts.slice();
+        let honeypot = "";
+        if (Math.random() < 0.3) {
+            ports = ports.concat([gs.honeypotPort]).sort((a, b) => a - b);
+            honeypot = `\n[?] Порт ${gs.honeypotPort} отвечает нестандартно — возможно, honeypot (ложный порт).`;
+        }
+        const svc = (p: number) => p === 22 ? "ssh" : p === 80 ? "http" : p === 443 ? "https" : p === 21 ? "ftp" : p === 3306 ? "mysql" : "unknown";
+        return `Starting Nmap scan on ${gs.targetIP}...\n` +
+            ports.map(p => `${p}/tcp   open   ${svc(p)}`).join("\n") +
+            honeypot +
+            `\nNmap done: 1 host up.`;
+    }
+
+    // --- БРУТФОРС (hydra) ---
+    if (lower.includes("hydra")) {
+        if (!gs.discoveredPorts) {
+            return `[!] Сначала проведи разведку (nmap) — неизвестно, какие порты открыты.` + raiseAlert();
+        }
+        if (Math.random() < 0.4) {
+            return `[hydra] Connection timed out — сервер сбросил попытку. Повторите.` + raiseAlert();
+        }
+        if (lower.includes(gs.sshPassword.toLowerCase())) {
+            gs.foundPassword = true;
+            return `[22][ssh] host: ${gs.targetIP}   login: root   password: ${gs.sshPassword}\n[STATUS] Пароль найден!`;
+        }
+        return `[hydra] 1 of 1 target completed, 0 valid passwords found.` + raiseAlert();
+    }
+
+    // --- ПОДКЛЮЧЕНИЕ (ssh) ---
+    if (lower.includes("ssh")) {
+        if (!gs.foundPassword) {
+            return `Permission denied (publickey,password).` + raiseAlert();
+        }
+        gs.connected = true;
+        return `Welcome to Ubuntu (simulated).\nroot@${gs.targetIP}:~# соединение установлено.`;
+    }
+
+    // --- ПОИСК ФАЙЛА (find) ---
+    if (lower.includes("find")) {
+        if (!gs.connected) {
+            return `[!] Нет активного SSH-соединения. Сначала подключись (ssh).` + raiseAlert();
+        }
+        return `Найден файл: ${gs.flagPath}`;
+    }
+
+    // --- ЧТЕНИЕ ФЛАГА (cat) ---
+    if (lower.includes("cat")) {
+        if (!gs.connected) {
+            return `[!] Нет активного SSH-соединения.` + raiseAlert();
+        }
+        if (lower.includes(gs.flagPath.toLowerCase()) || lower.includes("flag")) {
+            gs.foundFlag = true;
+            return `FLAG{sim_${randInt(100000, 999999)}_access_granted}\n[✓] ЦЕЛЬ ВЗЛОМАНА. Миссия выполнена.`;
+        }
+        return `cat: ${cmd.split(" ").pop()}: No such file or directory` + raiseAlert();
+    }
+
+    // --- РУЧНОЙ ВВОД ПАРОЛЯ БЕЗ ИНСТРУМЕНТОВ ---
+    return `WARNING: Manual input detected. Trace initiated.\n[!] Используй инструменты (nmap/hydra/ssh/find/cat), а не угадывай вручную.` + raiseAlert();
+}
+
+// =========================================
 // ОПИСАНИЕ ИНСТРУМЕНТОВ (TOOL CALLING)
 // =========================================
 const TOOLS = [
