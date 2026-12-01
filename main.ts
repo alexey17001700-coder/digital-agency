@@ -965,6 +965,20 @@ const TOOLS = [
                 required: ["file_path", "function_name", "repo"]
             }
         }
+    },
+    {
+        type: "function",
+        function: {
+            name: "execute_hack_command",
+            description: "🎮 ИГРА «ВЗЛОМ» (симуляция). Выполняет хакерскую команду против выдуманного сервера. Система активно сопротивляется: honeypot-порты, таймауты, рост ALERT LEVEL. Алгоритм: nmap (разведка) → hydra (брутфорс пароля) → ssh (подключение) → find (поиск файла) → cat (чтение флага). Каждая неудачная команда повышает ALERT LEVEL на 20%. При 100% — SYSTEM LOCKDOWN на 10 сек и сброс с новыми данными.",
+            parameters: {
+                type: "object",
+                properties: {
+                    command: { type: "string", description: "Хакерская команда, например: nmap -sV 192.168.1.100, hydra -l root -P pass.txt ssh://..., ssh root@192.168.1.100, find / -name flag*, cat /root/flags/flag.txt" }
+                },
+                required: ["command"]
+            }
+        }
     }
 ];
 
