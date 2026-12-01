@@ -857,7 +857,20 @@ const HackTerminal = (() => {
 
     function el(id) { return document.getElementById(id); }
     function isOpen() { const t = el('hack-terminal'); return !!t && t.classList.contains('open'); }
-    function open() { const t = el('hack-terminal'); if (t) { t.classList.add('open'); t.setAttribute('aria-hidden', 'false'); } initDrag(); }
+    function open() {
+        const t = el('hack-terminal');
+        if (t) {
+            t.classList.add('open'); t.setAttribute('aria-hidden', 'false');
+            // Если окно уже таскали — не даём ему оказаться за краем экрана
+            if (t.style.left) {
+                const w = t.offsetWidth, h = t.offsetHeight;
+                const l = Math.max(0, Math.min(window.innerWidth - w, parseFloat(t.style.left) || 0));
+                const tp = Math.max(0, Math.min(window.innerHeight - h, parseFloat(t.style.top) || 0));
+                t.style.left = l + 'px'; t.style.top = tp + 'px';
+            }
+        }
+        initDrag();
+    }
     function close() { const t = el('hack-terminal'); if (t) { t.classList.remove('open'); t.setAttribute('aria-hidden', 'true'); } }
     function toggle() { isOpen() ? close() : open(); }
 
