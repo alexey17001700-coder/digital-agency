@@ -324,7 +324,7 @@ button.send-btn.stop-active { background: #ff0055; color: #fff; animation: pulse
     background: #2a0000; border-bottom-color: #ff2b2b; color: #ff4d4d;
     animation: htAlert 0.6s infinite alternate;
 }
-.ht-status-text { white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+.ht-status-text { flex: 1 1 auto; min-width: 0; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
 .ht-close {
     background: transparent; border: 1px solid rgba(0, 255, 0, 0.4); color: #00ff00;
     border-radius: 5px; cursor: pointer; font-size: 12px; line-height: 1; padding: 3px 7px;
