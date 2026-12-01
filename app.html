@@ -134,11 +134,18 @@
                 '<div class="nc-resize" id="nc-resize" title="Потяни, чтобы изменить размер"></div>';
             document.body.appendChild(win);
 
-            document.getElementById('nc-close').onclick = () => win.remove();
-            document.getElementById('nc-reload').onclick = () => {
+            const ncClose = document.getElementById('nc-close');
+            const ncReload = document.getElementById('nc-reload');
+            ['mousedown', 'touchstart', 'pointerdown'].forEach(ev => {
+                ncClose.addEventListener(ev, e => e.stopPropagation());
+                ncReload.addEventListener(ev, e => e.stopPropagation());
+            });
+            ncClose.addEventListener('click', e => { e.stopPropagation(); win.remove(); });
+            ncReload.addEventListener('click', e => {
+                e.stopPropagation();
                 const f = document.getElementById('nc-frame');
                 if (f) f.src = NEXUS_CHAT_URL;
-            };
+            });
 
             makeNexusDraggable(win, document.getElementById('nc-head'));
             makeNexusResizable(win, document.getElementById('nc-resize'));
