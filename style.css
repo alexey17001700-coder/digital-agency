@@ -338,7 +338,7 @@ button.send-btn.stop-active { background: #ff0055; color: #fff; animation: pulse
         transparent 1px, transparent 3px);
     mix-blend-mode: screen;
 }
-.ht-output { white-space: pre-wrap; word-break: break-word; font-size: 15px; line-height: 1.35; color: #ffffff; }
+.ht-output { white-space: pre-wrap; word-break: break-word; overflow-wrap: anywhere; font-size: 15px; line-height: 1.35; color: #ffffff; }
 .ht-output .ht-cmd { color: #00ff00; }
 .ht-output .ht-err { color: #ff3b3b; }
 .ht-output .ht-sys { color: #ffffff; }
