@@ -842,6 +842,103 @@ function enhanceMediaInMessage(container) {
     enhanceCodeBlocks(container);
 }
 
+/* =========================================
+   🎮 ТЕРМИНАЛ ВЗЛОМА (симуляция, приказ Босса)
+   =========================================
+   Кинематографичный CRT-терминал. Все хакерские команды и ответы
+   системы печатаются сюда с эффектом печатной машинки (20-30 мс/буква).
+   Панель статуса: [ TARGET | ALERT LEVEL | STATUS ]. При 100% — LOCKDOWN. */
+const HackTerminal = (() => {
+    const CMD_RE = /^\s*(?:\$|>)?\s*(nmap|hydra|ssh|find|cat|ping|whoami|ls|nc|msfconsole|sqlmap|nikto|gobuster|curl|wget)\b/i;
+    const ERR_RE = /(error|denied|refused|timed out|reset by peer|lockdown|warning|failed|honeypot|trace initiated)/i;
+    let alertLevel = 0, targetIP = '---', status = 'SECURE', locked = false;
+    let queue = Promise.resolve();
+
+    function el(id) { return document.getElementById(id); }
+    function isOpen() { const t = el('hack-terminal'); return !!t && t.classList.contains('open'); }
+    function open() { const t = el('hack-terminal'); if (t) { t.classList.add('open'); t.setAttribute('aria-hidden', 'false'); } }
+    function close() { const t = el('hack-terminal'); if (t) { t.classList.remove('open'); t.setAttribute('aria-hidden', 'true'); } }
+    function toggle() { isOpen() ? close() : open(); }
+
+    function renderStatus() {
+        const bar = el('htStatusText'); if (!bar) return;
+        bar.textContent = `[ TARGET: ${targetIP} | ALERT LEVEL: ${alertLevel}% | STATUS: ${status} ]`;
+        const term = el('hack-terminal');
+        if (term) term.classList.toggle('lockdown', alertLevel >= 100 || status === 'LOCKDOWN');
+    }
+
+    // Печать строки по одной букве (typewriter, 20-30 мс)
+    function typeLine(text, cls) {
+        const out = el('htOutput'); if (!out) return Promise.resolve();
+        const line = document.createElement('div'); if (cls) line.className = cls;
+        out.appendChild(line);
+        const screen = out.parentElement;
+        return new Promise(resolve => {
+            let i = 0;
+            (function step() {
+                line.textContent = String(text).substring(0, i + 1);
+                if (screen) screen.scrollTop = screen.scrollHeight;
+                i++;
+                if (i <= String(text).length) setTimeout(step, 22);
+                else resolve();
+            })();
+        });
+    }
+
+    // Мгновенная строка (для длинных ответов сервера)
+    function writeLine(text, cls) {
+        const out = el('htOutput'); if (!out) return Promise.resolve();
+        const line = document.createElement('div'); if (cls) line.className = cls;
+        line.textContent = String(text);
+        out.appendChild(line);
+        const screen = out.parentElement;
+        if (screen) screen.scrollTop = screen.scrollHeight;
+        return Promise.resolve();
+    }
+
+    function clear() { const out = el('htOutput'); if (out) out.innerHTML = ''; }
+
+    // Разбор ответа ИИ: команды → зелёным, ответы системы → белым, ошибки → красным
+    function feed(text) {
+        const src = String(text || '').trim(); if (!src) return;
+        const lines = src.split('\n').map(l => l.trim()).filter(Boolean);
+        queue = queue.then(async () => {
+            for (const raw of lines) {
+                // Служебные метки и заголовки пропускаем
+                if (/^(🤔|📊|\[|#{1,6}\s)/.test(raw) && !CMD_RE.test(raw)) continue;
+                const clean = raw.replace(/^[-*•]\s*/, '').replace(/`/g, '');
+                if (CMD_RE.test(clean)) {
+                    await typeLine('root@target:~# ' + clean.replace(/^\$\s*/, ''), 'ht-cmd');
+                } else if (ERR_RE.test(clean)) {
+                    await writeLine(clean, 'ht-err');
+                } else if (/^(TARGET|ALERT|STATUS|PORT|OPEN|SCAN|\[\+)/i.test(clean) || /:\d{2,5}\b/.test(clean)) {
+                    await writeLine(clean, 'ht-sys');
+                } else {
+                    await writeLine(clean, 'ht-sys');
+                }
+            }
+        });
+    }
+
+    // Публичный API для бэкенда/событий
+    function setStatus(opts = {}) {
+        if (opts.target) targetIP = opts.target;
+        if (typeof opts.alert === 'number') alertLevel = Math.max(0, Math.min(100, opts.alert));
+        if (opts.status) status = opts.status;
+        renderStatus();
+    }
+    function lockdown() {
+        alertLevel = 100; status = 'LOCKDOWN'; renderStatus();
+        writeLine('SYSTEM LOCKDOWN', 'ht-err');
+        writeLine('Connection reset by peer. Сброс через 10 секунд...', 'ht-err');
+    }
+    function reset() { alertLevel = 0; status = 'SECURE'; locked = false; renderStatus(); }
+
+    renderStatus();
+    return { open, close, toggle, feed, setStatus, lockdown, reset, clear, writeLine, typeLine };
+})();
+window.HackTerminal = HackTerminal;
+
 /* --- ЗАЩИТА ОТ ДВОЙНОГО ОКНА ПОГОДЫ ---
    Если в ответе уже есть служебная метка [[WEATHER_CARD]] (её рендерит сам
    чат), ручной HTML-виджет <div class='ai-widget'> с погодой больше НЕ
