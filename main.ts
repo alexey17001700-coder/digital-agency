@@ -673,7 +673,8 @@ function executeHackCommand(command: string): string {
             ports = ports.concat([gs.honeypotPort]).sort((a, b) => a - b);
             honeypot = `\n[?] Порт ${gs.honeypotPort} отвечает нестандартно — возможно, honeypot (ложный порт).`;
         }
-        const svc = (p: number) => p === 22 ? "ssh" : p === 80 ? "http" : p === 443 ? "https" : p === 21 ? "ftp" : p === 3306 ? "mysql" : "unknown";
+        const svcMap: Record<number, string> = { 21: "ftp", 22: "ssh", 23: "telnet", 25: "smtp", 53: "domain", 80: "http", 110: "pop3", 143: "imap", 443: "https", 445: "microsoft-ds", 3306: "mysql", 3389: "ms-wbt-server", 5432: "postgresql", 8080: "http-proxy" };
+        const svc = (p: number) => svcMap[p] || "unknown";
         return `Starting Nmap scan on ${gs.targetIP}...\n` +
             ports.map(p => `${p}/tcp   open   ${svc(p)}`).join("\n") +
             honeypot +
