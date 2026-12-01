@@ -296,6 +296,7 @@ button.send-btn.stop-active { background: #ff0055; color: #fff; animation: pulse
 .hack-terminal {
     position: fixed; right: 16px; bottom: 16px;
     width: min(560px, 94vw); height: min(420px, 60vh);
+    max-height: 50vh;
     background: #050505;
     border: 1px solid rgba(0, 255, 0, 0.45);
     border-radius: 10px;
