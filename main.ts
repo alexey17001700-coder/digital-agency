@@ -2513,10 +2513,11 @@ Deno.serve(async (request) => {
                Работает для всех каналов: Zveno, GigaChat, зрение. */
             try {
                 const _msgs = body.messages;
+                const _isHacker = body.isHackerMode === true;
                 if (Array.isArray(_msgs)) {
                     const _si = _msgs.findIndex((m: any) => m && m.role === "system");
-                    if (_si !== -1) _msgs[_si].content = withEconomy(_msgs[_si].content);
-                    else _msgs.unshift({ role: "system", content: withEconomy("") });
+                    if (_si !== -1) _msgs[_si].content = withEconomy(_msgs[_si].content, _isHacker);
+                    else _msgs.unshift({ role: "system", content: withEconomy("", _isHacker) });
                 }
             } catch (_e) { /* не массив — пропускаем */ }
             const userKeys = body.userKeys || {};
