@@ -153,6 +153,8 @@
             let sx, sy, ox, oy, drag = false;
             const pt = e => e.touches ? e.touches[0] : e;
             const down = e => {
+                // не начинаем перетаскивание, если нажали на кнопку в шапке
+                if (e.target && e.target.closest && e.target.closest('button')) return;
                 drag = true;
                 const p = pt(e);
                 sx = p.clientX; sy = p.clientY;
