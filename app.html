@@ -109,13 +109,122 @@
             if (!w) showBootError('Браузер заблокировал новое окно. Разреши всплывающие окна для Штаба.');
         };
 
-        // Кнопка «nexus_chat» в верхней панели (рядом с версией): открывает
-        // отдельный чат-репозиторий nexus_chat в новом окне.
+        // Кнопка «nexus_chat» в верхней панели: открывает ПЛАВАЮЩЕЕ окно
+        // с чатом nexus_chat прямо в Штабе. Окно таскается за шапку,
+        // растягивается за угол. При новом сообщении кнопка пульсирует
+        // и показывает счётчик непрочитанных (nexus_chat шлёт postMessage).
+        const NEXUS_CHAT_URL = 'https://alexey17001700-coder.github.io/nexus_chat/';
         window.openNexusChat = function () {
-            const url = 'https://alexey17001700-coder.github.io/nexus_chat/';
-            const w = window.open(url, 'nexus_chat', 'width=520,height=820,menubar=no,toolbar=no,location=no,status=no');
-            if (!w) showBootError('Браузер заблокировал новое окно. Разреши всплывающие окна для Штаба.');
+            const existing = document.getElementById('nexus-chat-float');
+            if (existing) { existing.remove(); return; }   // повторный клик — закрыть
+
+            const win = document.createElement('div');
+            win.id = 'nexus-chat-float';
+            win.innerHTML =
+                '<div class="nc-head" id="nc-head">' +
+                    '<span>💬 nexus_chat</span>' +
+                    '<span>' +
+                        '<button id="nc-reload" title="Обновить">⟳</button>' +
+                        '<button id="nc-close" title="Закрыть">✕</button>' +
+                    '</span>' +
+                '</div>' +
+                '<iframe id="nc-frame" src="' + NEXUS_CHAT_URL + '" allow="microphone; clipboard-write; autoplay"></iframe>' +
+                '<div class="nc-resize" id="nc-resize" title="Потяни, чтобы изменить размер"></div>';
+            document.body.appendChild(win);
+
+            document.getElementById('nc-close').onclick = () => win.remove();
+            document.getElementById('nc-reload').onclick = () => {
+                const f = document.getElementById('nc-frame');
+                if (f) f.src = NEXUS_CHAT_URL;
+            };
+
+            makeNexusDraggable(win, document.getElementById('nc-head'));
+            makeNexusResizable(win, document.getElementById('nc-resize'));
+
+            // Открыли окно — сбрасываем счётчик непрочитанных
+            nexusUnread = 0;
+            updateNexusBadge();
         };
+
+        // --- перетаскивание окна за шапку ---
+        function makeNexusDraggable(el, handle) {
+            let sx, sy, ox, oy, drag = false;
+            const pt = e => e.touches ? e.touches[0] : e;
+            const down = e => {
+                drag = true;
+                const p = pt(e);
+                sx = p.clientX; sy = p.clientY;
+                const r = el.getBoundingClientRect();
+                ox = r.left; oy = r.top;
+                el.style.right = 'auto'; el.style.bottom = 'auto';
+                el.style.left = ox + 'px'; el.style.top = oy + 'px';
+                e.preventDefault();
+            };
+            const move = e => {
+                if (!drag) return;
+                const p = pt(e);
+                el.style.left = Math.max(0, ox + p.clientX - sx) + 'px';
+                el.style.top = Math.max(0, oy + p.clientY - sy) + 'px';
+            };
+            const up = () => { drag = false; };
+            handle.addEventListener('mousedown', down);
+            handle.addEventListener('touchstart', down, { passive: false });
+            document.addEventListener('mousemove', move);
+            document.addEventListener('touchmove', move, { passive: false });
+            document.addEventListener('mouseup', up);
+            document.addEventListener('touchend', up);
+        }
+
+        // --- растягивание окна за правый нижний угол ---
+        function makeNexusResizable(el, handle) {
+            let sx, sy, sw, sh, rz = false;
+            const pt = e => e.touches ? e.touches[0] : e;
+            const down = e => {
+                rz = true;
+                const p = pt(e);
+                sx = p.clientX; sy = p.clientY;
+                const r = el.getBoundingClientRect();
+                sw = r.width; sh = r.height;
+                e.preventDefault(); e.stopPropagation();
+            };
+            const move = e => {
+                if (!rz) return;
+                const p = pt(e);
+                el.style.width = Math.max(280, sw + p.clientX - sx) + 'px';
+                el.style.height = Math.max(300, sh + p.clientY - sy) + 'px';
+            };
+            const up = () => { rz = false; };
+            handle.addEventListener('mousedown', down);
+            handle.addEventListener('touchstart', down, { passive: false });
+            document.addEventListener('mousemove', move);
+            document.addEventListener('touchmove', move, { passive: false });
+            document.addEventListener('mouseup', up);
+            document.addEventListener('touchend', up);
+        }
+
+        // --- счётчик непрочитанных + пульсация кнопки ---
+        let nexusUnread = 0;
+        function updateNexusBadge() {
+            const btn = document.getElementById('btn-nexus-chat');
+            if (!btn) return;
+            let badge = btn.querySelector('.nc-badge');
+            if (nexusUnread > 0) {
+                if (!badge) { badge = document.createElement('span'); badge.className = 'nc-badge'; btn.appendChild(badge); }
+                badge.textContent = nexusUnread > 99 ? '99+' : nexusUnread;
+                btn.classList.add('nc-alert');
+            } else {
+                if (badge) badge.remove();
+                btn.classList.remove('nc-alert');
+            }
+        }
+        // nexus_chat шлёт сюда весть о новом сообщении
+        window.addEventListener('message', function (e) {
+            const d = e.data;
+            if (!d || d.type !== 'nexus_chat_message') return;
+            if (document.getElementById('nexus-chat-float')) return; // окно открыто — уже видно
+            nexusUnread++;
+            updateNexusBadge();
+        });
 
         // Кнопка «Голоса» в панели: если voice.js ещё не загрузился —
         // не молчим, а честно сообщаем. Как только voice.js выполнится,
