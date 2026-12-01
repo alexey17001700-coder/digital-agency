@@ -418,6 +418,19 @@
             <button class="mode-btn" onclick="openApiSettings()">🔑 API Ключи</button>
             <button class="mode-btn" id="btnRecovery" onclick="openRecoveryGuide()" title="Пошаговая инструкция по восстановлению сервера" style="border-color:#00e5ff; color:#00e5ff;">🚑 Ремонт сервера</button>
             <button class="mode-btn" id="btnPreview" onclick="replayShtabPreview()" title="Показать видео-инструкцию «Что умеет Штаб» заново" style="border-color:#00e5ff; color:#00e5ff;">🎬 Инструкция</button>
+            <button class="mode-btn" id="btnHackTerm" onclick="HackTerminal.toggle()" title="Терминал взлома (симуляция)" style="border-color:#00ff00; color:#00ff00;">🖥️ Терминал</button>
+            </div>
+        </div>
+
+        <!-- 🎮 ТЕРМИНАЛ ВЗЛОМА (симуляция, приказ Босса) -->
+        <div id="hack-terminal" class="hack-terminal" aria-hidden="true">
+            <div class="ht-status" id="htStatus">
+                <span class="ht-status-text" id="htStatusText">[ TARGET: --- | ALERT LEVEL: 0% | STATUS: SECURE ]</span>
+                <button class="ht-close" onclick="HackTerminal.close()" title="Свернуть">✖</button>
+            </div>
+            <div class="ht-screen">
+                <div class="ht-output" id="htOutput"></div>
+                <div class="ht-line"><span class="ht-prompt">root@target:~#</span> <span class="ht-cursor" id="htCursor">█</span></div>
             </div>
         </div>
 
