@@ -1321,6 +1321,10 @@ if (name === "create_github_repo") {
             } catch (e: any) { return `Ошибка извлечения функции: ${e.message}`; }
         }
 
+        if (name === "execute_hack_command") {
+            return executeHackCommand(args.command);
+        }
+
         return `Ошибка: неизвестный инструмент "${name}".`;
     } catch (e: any) {
         return `Ошибка выполнения ${name}: ${e.message}`;
