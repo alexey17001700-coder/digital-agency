@@ -11,6 +11,25 @@
          и ссылки остаются некликабельными. Грузим ДО safe.js и chat.js. -->
     <script src="https://cdn.jsdelivr.net/npm/marked@12.0.2/marked.min.js"></script>
     <script src="https://cdn.jsdelivr.net/npm/dompurify@3.0.9/dist/purify.min.js"></script>
+    <script>
+        // СТРАХОВКА: если CDN marked недоступен, chat.js уходит в innerText
+        // и ссылки становятся некликабельными. Даём минимальный рендер Markdown,
+        // чтобы ссылки (markdown и голые URL) всегда были кликабельными.
+        if (!window.marked) {
+            window.marked = {
+                parse: function (src) {
+                    var out = String(src == null ? '' : src)
+                        .replace(/&/g, '&amp;').replace(/</g, '&lt;').replace(/>/g, '&gt;');
+                    out = out.replace(/\[([^\]]+)\]\((https?:\/\/[^\s)]+)\)/g,
+                        '<a href="$2" target="_blank" rel="noopener">$1</a>');
+                    out = out.replace(/(^|[\s(])(https?:\/\/[^\s<)]+)/g,
+                        '$1<a href="$2" target="_blank" rel="noopener">$2</a>');
+                    return out.replace(/\n/g, '<br>');
+                }
+            };
+            console.warn('[app.html] marked с CDN не загрузился — включён резервный рендер ссылок.');
+        }
+    </script>
     <link rel="stylesheet" id="main-css">
     <style>
     /* РЕЖИМ «ЧАТ ОТДЕЛЬНО» (app.html?chatonly=1)
