@@ -1569,9 +1569,9 @@ function startHardWatchdog() {
         if (!isGenerating) { stopHardWatchdog(); return; }
         const answered = chatContainer && chatContainer.children.length > hardStartCount;
         if (answered) { stopHardWatchdog(); return; }
-        if (Date.now() - hardStartTime >= hardLimit) {
+        if (Date.now() - hardStartTime >= HARD_TIMEOUT_MS) {
             stopHardWatchdog();
-            handoffOrKick('прошло ' + Math.round(hardLimit / 1000) + ' с, ответа нет');
+            handoffOrKick('прошло ' + Math.round(HARD_TIMEOUT_MS / 1000) + ' с, ответа нет');
         }
     }, 3000);
 }
