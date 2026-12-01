@@ -48,7 +48,7 @@
 
     /* ---------- НАСТРОЙКИ (под нынешние потребности Штаба) ---------- */
     const SUP_KEY = 'shtabSupervisor';   // ключ журнала в localStorage
-    const SUP_LIMIT_MS = 330000;         // 330 с — предел одиночного запроса (chat.js: TIMER_MAX_MS)
+    const SUP_LIMIT_MS = 500000;         // 500 с — предел одиночного запроса (chat.js: TIMER_MAX_MS)
     const SUP_DUET_LIMIT_MS = 630000;    // ⚡ Дуэт: два запроса подряд (Zveno → GigaChat) — ждём вдвое дольше (chat.js: DUET_TIMEOUT_MS)
     const SUP_FREEZE_MS = 5000;          // счётчик не менялся 5 с — считаем застывшим (chat.js: TIMER_FREEZE_MS)
     const SUP_TICK_MS = 3000;            // проверка каждые 3 с
