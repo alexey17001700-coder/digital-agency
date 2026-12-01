@@ -330,7 +330,7 @@ button.send-btn.stop-active { background: #ff0055; color: #fff; animation: pulse
     border-radius: 5px; cursor: pointer; font-size: 12px; line-height: 1; padding: 3px 7px;
 }
 .ht-close:hover { background: #00ff00; color: #000; }
-.ht-screen { position: relative; flex: 1 1 auto; min-height: 0; max-height: 100%; overflow-y: auto; overflow-x: hidden; padding: 10px 12px; background: #050505; }
+.ht-screen { position: relative; flex: 1 1 auto; min-height: 0; max-height: 100%; overflow-y: auto; overflow-x: hidden; overscroll-behavior: contain; -webkit-overflow-scrolling: touch; padding: 10px 12px; background: #050505; }
 /* CRT-монитор: полупрозрачные scanlines поверх экрана */
 .ht-screen::after {
     content: ""; position: absolute; inset: 0; pointer-events: none;
