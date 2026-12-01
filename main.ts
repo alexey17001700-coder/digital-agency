@@ -614,7 +614,9 @@ function randomPassword(): string {
 function newGameState(): GameState {
     const allPorts = [21, 22, 23, 25, 53, 80, 110, 143, 443, 445, 3306, 3389, 5432, 8080];
     const shuffled = allPorts.slice().sort(() => Math.random() - 0.5);
-    const openPorts = shuffled.slice(0, randInt(4, 6)).sort((a, b) => a - b);
+    let openPorts = shuffled.slice(0, randInt(4, 6)).sort((a, b) => a - b);
+    // SSH (22) — всегда открыт: это единственная точка входа, иначе цель непроходима.
+    if (!openPorts.includes(22)) openPorts = [22, ...openPorts].sort((a, b) => a - b);
     const honeypotPort = [1337, 4444, 9999, 31337][randInt(0, 3)];
     return {
         targetIP: `192.168.${randInt(0, 3)}.${randInt(2, 254)}`,
