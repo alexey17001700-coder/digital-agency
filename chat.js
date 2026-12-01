@@ -852,6 +852,7 @@ const HackTerminal = (() => {
     const CMD_RE = /^\s*(?:\$|>)?\s*(nmap|hydra|ssh|find|cat|ping|whoami|ls|nc|msfconsole|sqlmap|nikto|gobuster|curl|wget)\b/i;
     const ERR_RE = /(error|denied|refused|timed out|reset by peer|lockdown|warning|failed|honeypot|trace initiated)/i;
     let alertLevel = 0, targetIP = '---', status = 'SECURE', locked = false;
+    let hackerMode = false;
     let queue = Promise.resolve();
 
     function el(id) { return document.getElementById(id); }
