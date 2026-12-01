@@ -1327,7 +1327,10 @@ function addDeployButton(container, text) {
 }
 
 function renderMessage(text, sender, agentName = 'Оркестратор', file = null) {
-    if (window.HackTerminal && window.HackTerminal.isActive && window.HackTerminal.isActive()) window.HackTerminal.feed(text);
+    if (window.HackTerminal && window.HackTerminal.isActive && window.HackTerminal.isActive()) {
+        window.HackTerminal.feed(text);
+        text = window.HackTerminal.chatOnly(text);
+    }
     const div = document.createElement('div'); div.className = 'chat-msg msg-' + sender;
     const shareBtn = document.createElement('button'); shareBtn.className = 'share-btn'; shareBtn.innerText = '📤'; shareBtn.onclick = () => shareMessage(text); div.appendChild(shareBtn);
     if (sender === 'director') {
