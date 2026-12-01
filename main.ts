@@ -685,12 +685,19 @@ function executeHackCommand(command: string): string {
         if (!gs.discoveredPorts) {
             return `[!] Сначала проведи разведку (nmap) — неизвестно, какие порты открыты.` + raiseAlert();
         }
-        if (Math.random() < 0.4) {
-            return `[hydra] Connection timed out — сервер сбросил попытку. Повторите.` + raiseAlert();
-        }
+        // Явное совпадение с паролем — мгновенный успех.
         if (lower.includes(gs.sshPassword.toLowerCase())) {
             gs.foundPassword = true;
-            return `[22][ssh] host: ${gs.targetIP}   login: root   password: ${gs.sshPassword}\n[STATUS] Пароль найден!`;
+            return `[22][ssh] host: ${gs.targetIP}   login: root   password: ${gs.sshPassword}\n[STATUS] Пароль найден! Подключись: ssh root@${gs.targetIP}`;
+        }
+        // Сопротивление системы: 25% — таймаут.
+        if (Math.random() < 0.25) {
+            return `[hydra] Connection timed out — сервер сбросил попытку. Повторите.` + raiseAlert();
+        }
+        // Словарь: 55% — пароль подобран (иначе цель непроходима).
+        if (Math.random() < 0.55) {
+            gs.foundPassword = true;
+            return `[22][ssh] host: ${gs.targetIP}   login: root   password: ${gs.sshPassword}\n[STATUS] Пароль найден! Подключись: ssh root@${gs.targetIP}`;
         }
         return `[hydra] 1 of 1 target completed, 0 valid passwords found.` + raiseAlert();
     }
