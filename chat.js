@@ -918,8 +918,11 @@ const HackTerminal = (() => {
             btn.textContent = hackerMode ? '🕶️ Режим Хакера: ВКЛ' : '🕶️ Режим Хакера';
         }
         if (hackerMode) {
+            const t = el('hack-terminal');
+            if (t) { t.style.left = ''; t.style.top = ''; t.style.right = ''; t.style.bottom = ''; }
             open();
             reset();
+            clear();
             writeLine('Соединение установлено. Ожидание команд...', 'ht-sys');
         } else {
             close();
