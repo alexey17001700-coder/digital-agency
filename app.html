@@ -67,6 +67,14 @@
             if (!w) showBootError('Браузер заблокировал новое окно. Разреши всплывающие окна для Штаба.');
         };
 
+        // Кнопка «nexus_chat» в верхней панели (рядом с версией): открывает
+        // отдельный чат-репозиторий nexus_chat в новом окне.
+        window.openNexusChat = function () {
+            const url = 'https://alexey17001700-coder.github.io/nexus_chat/';
+            const w = window.open(url, 'nexus_chat', 'width=520,height=820,menubar=no,toolbar=no,location=no,status=no');
+            if (!w) showBootError('Браузер заблокировал новое окно. Разреши всплывающие окна для Штаба.');
+        };
+
         // Кнопка «Голоса» в панели: если voice.js ещё не загрузился —
         // не молчим, а честно сообщаем. Как только voice.js выполнится,
         // он переопределит openVoiceLab на настоящую лабораторию.
