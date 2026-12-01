@@ -240,11 +240,23 @@
                 btn.classList.remove('nc-alert');
             }
         }
+        // Всплывашка-уведомление о новом сообщении
+        let ncToastTimer = null;
+        function showNexusToast(nick, text) {
+            let t = document.getElementById('nc-toast');
+            if (!t) { t = document.createElement('div'); t.id = 'nc-toast'; document.body.appendChild(t); }
+            t.textContent = '💬 ' + (nick || 'кто-то') + ': ' + (text || 'сообщение');
+            t.classList.add('on');
+            clearTimeout(ncToastTimer);
+            ncToastTimer = setTimeout(() => t.classList.remove('on'), 5000);
+        }
         // nexus_chat шлёт сюда весть о новом сообщении
         window.addEventListener('message', function (e) {
             const d = e.data;
             if (!d || d.type !== 'nexus_chat_message') return;
-            if (document.getElementById('nexus-chat-float')) return; // окно открыто — уже видно
+            if (d.self) return; // свои сообщения не считаем
+            showNexusToast(d.nick, d.text); // всплывашка видна всегда
+            if (document.getElementById('nexus-chat-float')) return; // окно открыто — счётчик не нужен
             nexusUnread++;
             updateNexusBadge();
         });
