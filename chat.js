@@ -1599,7 +1599,7 @@ function startButtonWatchdog() {
         const btnAlive = /\d/.test(btnText) || (sendBtn && sendBtn.classList.contains('stop-active'));
         if (!btnAlive && !isGenerating && !lastSendSuccess) { handoffOrKick('счётчик на кнопке оборвался, ответа нет'); return; }
         // Прошло 303 с — задача уходит следующему агенту.
-        if (Date.now() - buttonWatchStart >= BUTTON_TIMEOUT_MS) { handoffOrKick('на кнопке прошло 303 с, ответа нет'); return; }
+        if (Date.now() - buttonWatchStart >= BUTTON_TIMEOUT_MS) { handoffOrKick('на кнопке прошло 503 с, ответа нет'); return; }
     }, 1000);
 }
 function stopButtonWatchdog() { if (buttonWatchdog) { clearInterval(buttonWatchdog); buttonWatchdog = null; } }
