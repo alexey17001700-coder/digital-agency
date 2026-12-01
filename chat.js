@@ -1577,12 +1577,12 @@ function startHardWatchdog() {
 }
 function stopHardWatchdog() { if (hardWatchdog) { clearInterval(hardWatchdog); hardWatchdog = null; } }
 
-/* --- ТАЙМЕР 303 СЕКУНДЫ, ВСТРОЕННЫЙ В КНОПКУ «ОТПРАВИТЬ» ---
-   Босс нажал «Отправить» → на кнопке бегут секунды. Ровно через 303 с,
+/* --- ТАЙМЕР 503 СЕКУНДЫ, ВСТРОЕННЫЙ В КНОПКУ «ОТПРАВИТЬ» ---
+   Босс нажал «Отправить» → на кнопке бегут секунды. Ровно через 503 с,
    если ответа в чате так и нет, скрипт САМ, от имени Босса, пишет
    «продолжи» и повторяет запрос. Один сторож на всё — без гонок таймеров.
    Ловит и обрыв: счётчик на кнопке замер или пропал, а ответа нет. */
-const BUTTON_TIMEOUT_MS = 303000;
+const BUTTON_TIMEOUT_MS = 503000;
 let buttonWatchdog = null;
 let buttonWatchStart = 0;
 let buttonWatchCount = 0;
