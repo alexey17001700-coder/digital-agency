@@ -165,8 +165,10 @@
             const move = e => {
                 if (!drag) return;
                 const p = pt(e);
-                el.style.left = Math.max(0, ox + p.clientX - sx) + 'px';
-                el.style.top = Math.max(0, oy + p.clientY - sy) + 'px';
+                const maxL = Math.max(0, window.innerWidth - el.offsetWidth);
+                const maxT = Math.max(0, window.innerHeight - el.offsetHeight);
+                el.style.left = Math.max(0, Math.min(maxL, ox + p.clientX - sx)) + 'px';
+                el.style.top = Math.max(0, Math.min(maxT, oy + p.clientY - sy)) + 'px';
             };
             const up = () => { drag = false; };
             handle.addEventListener('mousedown', down);
