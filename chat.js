@@ -973,6 +973,15 @@ const HackTerminal = (() => {
         });
     }
 
+    // В чат Штаба — ТОЛЬКО короткие мысли (🤔 Попытка / 📊 Анализ).
+    // Команды (nmap, hydra...) и ответы системы остаются ТОЛЬКО в терминале.
+    function chatOnly(text) {
+        const lines = String(text || '').split('\n');
+        const kept = lines.filter(l => /^\s*(?:[-*•]\s*)?(🤔|📊)/.test(l.trim()));
+        const out = kept.join('\n').trim();
+        return out || '📊 Анализ: команда отправлена в терминал.';
+    }
+
     // Публичный API для бэкенда/событий
     function setStatus(opts = {}) {
         if (opts.target) targetIP = opts.target;
