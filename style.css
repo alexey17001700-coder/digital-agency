@@ -814,3 +814,319 @@ button.send-btn.stop-active { background: #ff0055; color: #fff; animation: pulse
     border-radius: 30px; padding: 8px 20px; cursor: pointer; font-weight: 600;
     letter-spacing: 1px;
 }
+
+/* ============================================================
+   🎨 БИБЛИОТЕКА ВИДЖЕТОВ — ВОЛНА 2 (придумано Архитектором)
+   ============================================================ */
+
+/* 🌴 VAPORWAVE — неон 80-х, сетка, закат */
+.widget-vaporwave {
+    margin: 14px 0; padding: 22px 24px;
+    background: linear-gradient(160deg, #2b1055 0%, #7597de 100%);
+    border: 2px solid #ff71ce; border-radius: 4px;
+    color: #fff; line-height: 1.6; font-family: 'Courier New', monospace;
+    position: relative; overflow: hidden;
+    box-shadow: 0 0 24px rgba(255,113,206,0.5), inset 0 0 60px rgba(1,205,254,0.15);
+}
+.widget-vaporwave::before {
+    content: ''; position: absolute; inset: 0; pointer-events: none; opacity: 0.5;
+    background-image: linear-gradient(rgba(1,205,254,0.25) 1px, transparent 1px),
+                      linear-gradient(90deg, rgba(1,205,254,0.25) 1px, transparent 1px);
+    background-size: 26px 26px;
+    transform: perspective(200px) rotateX(50deg) scale(1.6); transform-origin: bottom;
+}
+.widget-vaporwave h1, .widget-vaporwave h2, .widget-vaporwave h3 {
+    margin: 0 0 10px; color: #ff71ce; letter-spacing: 3px;
+    text-shadow: 2px 2px 0 #01cdfe, 4px 4px 0 rgba(255,113,206,0.4);
+}
+.widget-vaporwave button, .widget-vaporwave .btn {
+    background: #01cdfe; color: #2b1055; border: none; border-radius: 2px;
+    padding: 8px 20px; cursor: pointer; font-weight: 700; letter-spacing: 2px;
+    box-shadow: 3px 3px 0 #ff71ce;
+}
+
+/* ⚙️ STEAMPUNK — латунь, медь, шестерёнки */
+.widget-steampunk {
+    margin: 14px 0; padding: 22px 24px;
+    background: radial-gradient(circle at 20% 20%, #3b2a1a, #1a120b);
+    border: 3px solid #b87333; border-radius: 10px;
+    color: #e8d5b0; line-height: 1.6; font-family: Georgia, 'Times New Roman', serif;
+    box-shadow: 0 0 0 2px #6b4a24, 0 10px 30px rgba(0,0,0,0.7), inset 0 0 40px rgba(184,115,51,0.2);
+}
+.widget-steampunk h1, .widget-steampunk h2, .widget-steampunk h3 {
+    margin: 0 0 10px; color: #d4a259; letter-spacing: 1px; padding-bottom: 6px;
+    text-shadow: 1px 1px 0 #000, 0 0 12px rgba(212,162,89,0.5);
+    border-bottom: 1px solid rgba(184,115,51,0.5);
+}
+.widget-steampunk button, .widget-steampunk .btn {
+    background: linear-gradient(#d4a259, #8b5a2b); color: #1a120b; border: 2px solid #6b4a24;
+    border-radius: 6px; padding: 8px 20px; cursor: pointer; font-weight: 700;
+    text-transform: uppercase; letter-spacing: 1px;
+}
+
+/* 🧱 CLAYMORPHISM — мягкая глина, пастель */
+.widget-claymorphism {
+    margin: 14px 0; padding: 24px 26px;
+    background: #e8ecf5; border-radius: 32px;
+    color: #3a3f52; line-height: 1.6; font-family: 'Nunito', 'Segoe UI', sans-serif;
+    box-shadow: 12px 12px 24px rgba(163,177,198,0.6), -12px -12px 24px rgba(255,255,255,0.9),
+                inset 6px 6px 12px rgba(163,177,198,0.4), inset -6px -6px 12px rgba(255,255,255,0.8);
+}
+.widget-claymorphism h1, .widget-claymorphism h2, .widget-claymorphism h3 {
+    margin: 0 0 10px; color: #6c5ce7; font-weight: 800;
+}
+.widget-claymorphism button, .widget-claymorphism .btn {
+    background: #a29bfe; color: #fff; border: none; border-radius: 20px;
+    padding: 10px 22px; cursor: pointer; font-weight: 700;
+    box-shadow: 6px 6px 14px rgba(163,177,198,0.7), -6px -6px 14px rgba(255,255,255,0.9);
+}
+.widget-claymorphism button:active, .widget-claymorphism .btn:active {
+    box-shadow: inset 4px 4px 10px rgba(108,92,231,0.4), inset -4px -4px 10px rgba(255,255,255,0.6);
+}
+
+/* 🟨 NEO-BRUTALISM — жёсткие рамки, тени без размытия */
+.widget-brutalist {
+    margin: 14px 0; padding: 22px 24px;
+    background: #ffde00; border: 4px solid #000; border-radius: 0;
+    color: #000; line-height: 1.6; font-family: 'Arial Black', 'Segoe UI', sans-serif;
+    box-shadow: 10px 10px 0 #000;
+}
+.widget-brutalist h1, .widget-brutalist h2, .widget-brutalist h3 {
+    margin: 0 0 10px; color: #000; text-transform: uppercase;
+    letter-spacing: -0.5px; font-weight: 900;
+}
+.widget-brutalist button, .widget-brutalist .btn {
+    background: #ff5c8a; color: #000; border: 3px solid #000; border-radius: 0;
+    padding: 8px 20px; cursor: pointer; font-weight: 900; text-transform: uppercase;
+    box-shadow: 4px 4px 0 #000;
+}
+.widget-brutalist button:active, .widget-brutalist .btn:active {
+    transform: translate(4px,4px); box-shadow: none;
+}
+
+/* 🌌 AURORA — северное сияние */
+.widget-aurora {
+    margin: 14px 0; padding: 24px 26px;
+    background: #05070f; border: 1px solid rgba(120,255,200,0.3); border-radius: 20px;
+    color: #d8fff0; line-height: 1.6; font-family: 'Segoe UI', sans-serif;
+    position: relative; overflow: hidden; box-shadow: 0 0 40px rgba(0,255,170,0.15);
+}
+.widget-aurora::before {
+    content: ''; position: absolute; inset: -50%; pointer-events: none;
+    background: conic-gradient(from 0deg, transparent, rgba(0,255,170,0.25), rgba(120,0,255,0.25), transparent 70%);
+    animation: auroraSpin 14s linear infinite;
+}
+@keyframes auroraSpin { to { transform: rotate(360deg); } }
+.widget-aurora h1, .widget-aurora h2, .widget-aurora h3 {
+    margin: 0 0 10px; position: relative; font-weight: 800;
+    background: linear-gradient(90deg, #00ffaa, #7d5cff, #00d4ff);
+    -webkit-background-clip: text; background-clip: text; -webkit-text-fill-color: transparent;
+}
+.widget-aurora button, .widget-aurora .btn {
+    position: relative; background: rgba(0,255,170,0.12); color: #7dffd0;
+    border: 1px solid #00ffaa; border-radius: 30px; padding: 8px 20px;
+    cursor: pointer; font-weight: 600; letter-spacing: 1px;
+}
+
+/* 🟩 MATRIX — цифровой дождь */
+.widget-matrix {
+    margin: 14px 0; padding: 22px 24px;
+    background: #000; border: 1px solid #0f0; border-radius: 6px;
+    color: #00ff41; line-height: 1.6; font-family: 'Courier New', monospace;
+    position: relative; overflow: hidden;
+    box-shadow: 0 0 20px rgba(0,255,65,0.4), inset 0 0 40px rgba(0,255,65,0.08);
+}
+.widget-matrix::before {
+    content: '01 10 01 11 00 10 01 11 00 01 10 11 00 10 01 11 00 01 10 11 00 10 01 11 00 01';
+    position: absolute; inset: 0; padding: 6px; pointer-events: none;
+    color: rgba(0,255,65,0.12); font-size: 12px; line-height: 1.4; word-break: break-all;
+    animation: matrixFall 6s linear infinite;
+}
+@keyframes matrixFall { from { transform: translateY(-20%); } to { transform: translateY(20%); } }
+.widget-matrix h1, .widget-matrix h2, .widget-matrix h3 {
+    margin: 0 0 10px; position: relative; color: #00ff41;
+    text-shadow: 0 0 8px #00ff41; letter-spacing: 2px;
+}
+.widget-matrix button, .widget-matrix .btn {
+    position: relative; background: transparent; color: #00ff41; border: 1px solid #00ff41;
+    border-radius: 2px; padding: 8px 20px; cursor: pointer; font-weight: 700; letter-spacing: 1px;
+}
+
+/* 🎋 ZEN — японский минимализм, ваби-саби */
+.widget-zen {
+    margin: 14px 0; padding: 28px 30px;
+    background: #f4f1ea; border: 1px solid #d8d2c4; border-radius: 2px;
+    color: #2b2b2b; line-height: 1.9; font-family: Georgia, 'Yu Mincho', serif;
+    box-shadow: 0 2px 20px rgba(0,0,0,0.06);
+}
+.widget-zen h1, .widget-zen h2, .widget-zen h3 {
+    margin: 0 0 14px; color: #1a1a1a; font-weight: 400; letter-spacing: 4px;
+    border-left: 3px solid #c0392b; padding-left: 12px;
+}
+.widget-zen button, .widget-zen .btn {
+    background: transparent; color: #2b2b2b; border: 1px solid #2b2b2b;
+    border-radius: 0; padding: 8px 22px; cursor: pointer; letter-spacing: 2px;
+}
+
+/* 💎 CRYSTAL — гранёный камень, призма */
+.widget-crystal {
+    margin: 14px 0; padding: 24px 26px;
+    background: linear-gradient(135deg, rgba(180,220,255,0.15), rgba(200,160,255,0.12), rgba(160,255,230,0.15));
+    backdrop-filter: blur(8px); -webkit-backdrop-filter: blur(8px);
+    border: 1px solid rgba(200,230,255,0.5); border-radius: 14px;
+    color: #eaf6ff; line-height: 1.6; font-family: 'Segoe UI', sans-serif;
+    box-shadow: 0 8px 40px rgba(120,180,255,0.25), inset 0 0 30px rgba(255,255,255,0.08);
+    position: relative; overflow: hidden;
+}
+.widget-crystal::before {
+    content: ''; position: absolute; top: -60%; left: -60%; width: 220%; height: 220%; pointer-events: none;
+    background: linear-gradient(45deg, transparent 40%, rgba(255,255,255,0.35) 50%, transparent 60%);
+    animation: crystalShine 5s ease-in-out infinite;
+}
+@keyframes crystalShine { 0%,100% { transform: translate(-30%,-30%); } 50% { transform: translate(30%,30%); } }
+.widget-crystal h1, .widget-crystal h2, .widget-crystal h3 {
+    margin: 0 0 10px; position: relative; font-weight: 800;
+    background: linear-gradient(90deg, #a0e9ff, #d0b0ff, #a0ffd8);
+    -webkit-background-clip: text; background-clip: text; -webkit-text-fill-color: transparent;
+}
+.widget-crystal button, .widget-crystal .btn {
+    position: relative; background: rgba(255,255,255,0.1); color: #d0f0ff;
+    border: 1px solid rgba(200,230,255,0.6); border-radius: 10px;
+    padding: 8px 20px; cursor: pointer; font-weight: 600;
+}
+
+/* 🎬 NOIR — чёрно-белый нуар */
+.widget-noir {
+    margin: 14px 0; padding: 24px 26px;
+    background: #0a0a0a; border: 1px solid #333; border-radius: 2px;
+    color: #e0e0e0; line-height: 1.7; font-family: Georgia, serif;
+    box-shadow: 0 20px 60px rgba(0,0,0,0.9), inset 0 0 60px rgba(255,255,255,0.03);
+    position: relative;
+}
+.widget-noir::after {
+    content: ''; position: absolute; inset: 0; pointer-events: none;
+    background: repeating-linear-gradient(0deg, rgba(255,255,255,0.02) 0 2px, transparent 2px 4px);
+}
+.widget-noir h1, .widget-noir h2, .widget-noir h3 {
+    margin: 0 0 10px; color: #fff; text-transform: uppercase; letter-spacing: 6px;
+    font-weight: 300; border-bottom: 1px solid #444; padding-bottom: 8px;
+}
+.widget-noir button, .widget-noir .btn {
+    background: #fff; color: #000; border: none; border-radius: 0;
+    padding: 8px 22px; cursor: pointer; text-transform: uppercase; letter-spacing: 3px; font-weight: 700;
+}
+
+/* 🍬 CANDY — глянцевая карамель */
+.widget-candy {
+    margin: 14px 0; padding: 24px 26px;
+    background: linear-gradient(135deg, #ff9a9e, #fad0c4, #a1c4fd);
+    border: 3px solid #fff; border-radius: 26px;
+    color: #5b2a4a; line-height: 1.6; font-family: 'Comic Sans MS', 'Segoe UI', sans-serif;
+    box-shadow: 0 12px 30px rgba(255,154,158,0.5), inset 0 8px 20px rgba(255,255,255,0.6);
+}
+.widget-candy h1, .widget-candy h2, .widget-candy h3 {
+    margin: 0 0 10px; color: #fff; font-weight: 800;
+    text-shadow: 0 2px 6px rgba(255,105,180,0.8);
+}
+.widget-candy button, .widget-candy .btn {
+    background: linear-gradient(#fff, #ffd6e8); color: #ff4d94; border: 2px solid #fff;
+    border-radius: 30px; padding: 9px 22px; cursor: pointer; font-weight: 800;
+    box-shadow: 0 6px 14px rgba(255,105,180,0.4);
+}
+
+/* 🎖 MILITARY — тактический, олива, трафарет */
+.widget-military {
+    margin: 14px 0; padding: 22px 24px;
+    background: #2b3324; border: 2px solid #4a5a3a; border-radius: 4px;
+    color: #c8d6a8; line-height: 1.6; font-family: 'Courier New', monospace;
+    box-shadow: inset 0 0 40px rgba(0,0,0,0.5); position: relative;
+}
+.widget-military::before {
+    content: ''; position: absolute; inset: 0; pointer-events: none; opacity: 0.15;
+    background-image: repeating-linear-gradient(45deg, #000 0 8px, transparent 8px 16px);
+}
+.widget-military h1, .widget-military h2, .widget-military h3 {
+    margin: 0 0 10px; position: relative; color: #d4e0a8; text-transform: uppercase;
+    letter-spacing: 3px; border-left: 4px solid #8b9a5b; padding-left: 10px;
+}
+.widget-military button, .widget-military .btn {
+    position: relative; background: #4a5a3a; color: #d4e0a8; border: 1px solid #8b9a5b;
+    border-radius: 2px; padding: 8px 20px; cursor: pointer; text-transform: uppercase;
+    letter-spacing: 2px; font-weight: 700;
+}
+
+/* 🌋 LAVA — раскалённая порода */
+.widget-lava {
+    margin: 14px 0; padding: 24px 26px;
+    background: radial-gradient(circle at 50% 120%, #ff4500, #8b0000 40%, #1a0505 80%);
+    border: 2px solid #ff6a00; border-radius: 16px;
+    color: #ffe0c0; line-height: 1.6; font-family: 'Segoe UI', sans-serif;
+    box-shadow: 0 0 40px rgba(255,69,0,0.5), inset 0 0 50px rgba(0,0,0,0.7);
+    position: relative; overflow: hidden;
+}
+.widget-lava::before {
+    content: ''; position: absolute; inset: 0; pointer-events: none;
+    background: radial-gradient(circle at 30% 30%, rgba(255,200,0,0.3), transparent 40%),
+                radial-gradient(circle at 70% 60%, rgba(255,100,0,0.3), transparent 40%);
+    animation: lavaPulse 3s ease-in-out infinite;
+}
+@keyframes lavaPulse { 0%,100% { opacity: 0.6; } 50% { opacity: 1; } }
+.widget-lava h1, .widget-lava h2, .widget-lava h3 {
+    margin: 0 0 10px; position: relative; color: #ffb347; font-weight: 800;
+    text-shadow: 0 0 12px #ff4500;
+}
+.widget-lava button, .widget-lava .btn {
+    position: relative; background: linear-gradient(#ff6a00, #cc3300); color: #fff;
+    border: none; border-radius: 8px; padding: 9px 22px; cursor: pointer; font-weight: 700;
+    box-shadow: 0 0 20px rgba(255,105,0,0.6);
+}
+
+/* 🪼 BIOLUMINESCENT — свечение глубин океана */
+.widget-bioluminescent {
+    margin: 14px 0; padding: 24px 26px;
+    background: radial-gradient(circle at 50% 0%, #06283d, #010a12 70%);
+    border: 1px solid rgba(0,255,220,0.35); border-radius: 22px;
+    color: #b8fff0; line-height: 1.6; font-family: 'Segoe UI', sans-serif;
+    box-shadow: 0 0 50px rgba(0,255,220,0.2), inset 0 0 50px rgba(0,120,255,0.15);
+    position: relative; overflow: hidden;
+}
+.widget-bioluminescent::before {
+    content: ''; position: absolute; width: 8px; height: 8px; border-radius: 50%;
+    background: #00ffd5; box-shadow: 0 0 20px 6px rgba(0,255,213,0.7);
+    top: 20%; left: 15%; animation: bioFloat 8s ease-in-out infinite;
+}
+@keyframes bioFloat {
+    0%,100% { transform: translate(0,0); opacity: 0.7; }
+    50% { transform: translate(60px,40px); opacity: 1; }
+}
+.widget-bioluminescent h1, .widget-bioluminescent h2, .widget-bioluminescent h3 {
+    margin: 0 0 10px; position: relative; color: #5fffe0;
+    text-shadow: 0 0 14px rgba(0,255,213,0.8); font-weight: 700;
+}
+.widget-bioluminescent button, .widget-bioluminescent .btn {
+    position: relative; background: rgba(0,255,213,0.1); color: #7dfff0;
+    border: 1px solid #00ffd5; border-radius: 30px; padding: 8px 20px;
+    cursor: pointer; font-weight: 600; letter-spacing: 1px;
+}
+
+/* 🕹 ARCADE — автомат с CRT */
+.widget-arcade {
+    margin: 14px 0; padding: 22px 24px;
+    background: #0d0221; border: 3px solid #ff00ff; border-radius: 10px;
+    color: #00ffff; line-height: 1.6; font-family: 'Courier New', monospace;
+    box-shadow: 0 0 24px rgba(255,0,255,0.6), inset 0 0 60px rgba(0,255,255,0.1);
+    position: relative; overflow: hidden;
+}
+.widget-arcade::after {
+    content: ''; position: absolute; inset: 0; pointer-events: none;
+    background: repeating-linear-gradient(0deg, rgba(0,0,0,0.35) 0 1px, transparent 1px 3px);
+}
+.widget-arcade h1, .widget-arcade h2, .widget-arcade h3 {
+    margin: 0 0 10px; position: relative; color: #ffff00;
+    text-shadow: 0 0 10px #ff00ff, 0 0 20px #ff00ff; letter-spacing: 2px;
+}
+.widget-arcade button, .widget-arcade .btn {
+    position: relative; background: #ff00ff; color: #0d0221; border: none;
+    border-radius: 4px; padding: 8px 20px; cursor: pointer; font-weight: 700;
+    letter-spacing: 2px; box-shadow: 0 0 16px rgba(255,0,255,0.8);
+}
