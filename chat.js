@@ -1863,7 +1863,7 @@ async function describeAttachedImage(base64) {
             method: 'POST', headers: { 'Content-Type': 'application/json' },
             body: JSON.stringify({
                 messages: [{ role: 'user', content: VISION_PROMPT }],
-                temperature: 0.2,
+                temperature: 0.1,
                 model: (typeof resolveAllowedModel === 'function') ? resolveAllowedModel(selectedAIModel) : selectedAIModel,
                 userKeys: vKeys, freeKey: vKeys.freeKey || '',
                 image: base64, isBoss: true
