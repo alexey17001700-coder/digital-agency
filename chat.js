@@ -832,6 +832,39 @@ function _injectWidgetCss() {
     .ai-widget table { width: 100%; border-collapse: collapse; margin: 8px 0; }
     .ai-widget th, .ai-widget td { padding: 6px 10px; border-bottom: 1px solid rgba(0,229,255,.18); text-align: left; }
     .ai-widget img { max-width: 100%; border-radius: 10px; }
+    /* --- ГОТОВЫЕ КЛАССЫ ВИДЖЕТОВ (дизайн-система, дублируем из style.css,
+       чтобы работали в чате даже без загрузки style.css) --- */
+    .widget-glass {
+        background: rgba(255,255,255,0.05);
+        backdrop-filter: blur(10px); -webkit-backdrop-filter: blur(10px);
+        border: 1px solid rgba(255,255,255,0.18); border-radius: 14px;
+        padding: 16px 18px; margin: 12px 0;
+        box-shadow: 0 8px 24px rgba(0,0,0,.28);
+    }
+    .widget-cyber {
+        background: #000; color: #00ff00;
+        border: 1px solid #00ff00; border-radius: 12px;
+        padding: 16px 18px; margin: 12px 0;
+        font-family: 'Courier New', ui-monospace, monospace;
+        box-shadow: 0 0 12px rgba(0,255,0,.55), inset 0 0 12px rgba(0,255,0,.15);
+        text-shadow: 0 0 6px rgba(0,255,0,.6);
+    }
+    .widget-cyber h1, .widget-cyber h2, .widget-cyber h3 { color: #00ff00; }
+    .widget-gold {
+        background: linear-gradient(145deg, #1a1508, #2b2109);
+        border: 1px solid #d4af37; border-radius: 14px;
+        padding: 16px 18px; margin: 12px 0;
+        box-shadow: 0 0 18px rgba(212,175,55,.35);
+    }
+    .widget-gold h1, .widget-gold h2, .widget-gold h3,
+    .widget-gold .widget-gold-title {
+        background: linear-gradient(90deg, #f7e08a, #d4af37, #b8860b);
+        -webkit-background-clip: text; background-clip: text;
+        -webkit-text-fill-color: transparent; color: #d4af37;
+    }
+    .widget-neon h1 { color: #00e5ff; text-shadow: 0 0 8px rgba(0,229,255,.8); }
+    .widget-neon h2 { color: #ff4dd2; text-shadow: 0 0 8px rgba(255,77,210,.8); }
+    .widget-neon h3 { color: #a6ff00; text-shadow: 0 0 8px rgba(166,255,0,.8); }
     `;
     document.head.appendChild(st);
 }
