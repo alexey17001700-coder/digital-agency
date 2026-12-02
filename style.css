@@ -352,3 +352,58 @@ button.send-btn.stop-active { background: #ff0055; color: #fff; animation: pulse
 @media (max-width: 480px) {
     .hack-terminal { right: 8px; left: 8px; bottom: 8px; width: auto; max-width: none; height: 50vh; max-height: 50vh; }
 }
+
+/* =========================================
+   🎨 ДИЗАЙН-СИСТЕМА ВИДЖЕТОВ (готовые классы)
+   Для красивых окошек / карточек / блоков.
+   Все классы рассчитаны на ТЁМНУЮ тему Штаба.
+   ========================================= */
+
+/* 🪟 Матовое стекло */
+.widget-glass {
+    margin: 14px 0; padding: 18px 20px;
+    background: rgba(255, 255, 255, 0.05);
+    backdrop-filter: blur(10px);
+    -webkit-backdrop-filter: blur(10px);
+    border: 1px solid rgba(255, 255, 255, 0.15);
+    border-radius: 16px;
+    box-shadow: 0 8px 32px rgba(0, 0, 0, 0.35);
+    color: #eaf6ff; line-height: 1.55;
+}
+.widget-glass h1, .widget-glass h2, .widget-glass h3 { margin: 0 0 10px; color: #ffffff; }
+
+/* 🟩 Неоновый киберпанк */
+.widget-cyber {
+    margin: 14px 0; padding: 18px 20px;
+    background: #000000;
+    border: 2px solid #00ff00;
+    border-radius: 10px;
+    box-shadow: 0 0 12px #00ff00, inset 0 0 12px rgba(0, 255, 0, 0.25);
+    color: #00ff00;
+    font-family: 'Courier New', Consolas, monospace;
+    line-height: 1.55;
+}
+.widget-cyber h1, .widget-cyber h2, .widget-cyber h3 { margin: 0 0 10px; color: #00ff00; text-shadow: 0 0 8px #00ff00; }
+
+/* 🥇 Премиум-золото */
+.widget-gold {
+    margin: 14px 0; padding: 18px 20px;
+    background: linear-gradient(145deg, #1a1408, #0d0a04);
+    border: 1px solid #d4af37;
+    border-radius: 14px;
+    box-shadow: 0 8px 30px rgba(212, 175, 55, 0.25);
+    color: #f5e6c8; line-height: 1.55;
+}
+.widget-gold h1, .widget-gold h2, .widget-gold h3 {
+    margin: 0 0 10px;
+    background: linear-gradient(90deg, #ffd700, #fff3b0, #d4af37);
+    -webkit-background-clip: text; background-clip: text;
+    -webkit-text-fill-color: transparent; color: #ffd700;
+}
+
+/* 🌈 Неоновые заголовки разных цветов */
+.widget-neon { margin: 14px 0; padding: 18px 20px; color: #eaf6ff; line-height: 1.55; }
+.widget-neon h1, .widget-neon h2, .widget-neon h3 { margin: 0 0 10px; font-weight: 800; }
+.widget-neon h1 { color: #00e5ff; text-shadow: 0 0 8px #00e5ff, 0 0 20px rgba(0, 229, 255, 0.6); }
+.widget-neon h2 { color: #ff2fd0; text-shadow: 0 0 8px #ff2fd0, 0 0 20px rgba(255, 47, 208, 0.6); }
+.widget-neon h3 { color: #7dff4d; text-shadow: 0 0 8px #7dff4d, 0 0 20px rgba(125, 255, 77, 0.6); }
