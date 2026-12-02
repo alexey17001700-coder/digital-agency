@@ -1401,7 +1401,7 @@ async function callGigaChatVision(messages: any[], imageBase64: string, userKey:
         body: JSON.stringify({
             model: GIGACHAT_MODEL,
             messages: [{ role: "user", content: userText, attachments: [fileId] }],
-            temperature: 0.3,
+            temperature: 0.1,
         }),
         client: getGigaChatClient(),
         signal: AbortSignal.timeout(FETCH_TIMEOUT),
