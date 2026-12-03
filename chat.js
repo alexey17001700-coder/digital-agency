@@ -480,6 +480,7 @@ function applyDuetButton() {
     if (typeof updateGigaChatButtonVisual === 'function') { try { updateGigaChatButtonVisual(); } catch (e) {} }
 }
 function setDuet(on) {
+    return; /* ⚡ ДУЭТ УДАЛЁН: состояние не пишем, сообщений в чат не шлём */
     try { localStorage.setItem('shtabDuetOn', on ? 'on' : 'off'); } catch (e) {}
     if (on) {
         /* ⚡ ОБЩИЙ КОНТЕКСТ: запоминаем, кто был выключен ДО включения дуэта.
