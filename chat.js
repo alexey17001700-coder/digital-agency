@@ -1281,13 +1281,15 @@ function createDuetLiveBlock() {
     return { div: anchor, box: anchor };
 }
 function addDuetLiveLine(box, who, text, pending) {
-    const row = document.createElement('div'); row.className = 'duet-line' + (pending ? ' pending' : '');
-    const w = document.createElement('span'); w.className = 'duet-who ' + (who === 'giga' ? 'giga' : 'zveno');
-    w.textContent = who === 'giga' ? '🟣 GigaChat:' : '🅰️ Zveno:';
-    const tx = document.createElement('span'); tx.className = 'duet-text'; tx.textContent = String(text || '');
-    row.appendChild(w); row.appendChild(tx); box.appendChild(row);
-    chatContainer.scrollTop = chatContainer.scrollHeight;
-    return row;
+    /* ⚡ РЕПЛИКА ДУЭТА = ОБЫЧНОЕ СООБЩЕНИЕ ЧАТА (приказ Босса).
+       Рисуем не строку внутри карточки, а нормальное сообщение через renderMessage:
+       у него свой аватар, имя участника, markdown и кнопка «озвучить».
+       Возвращаем заглушку с .remove(), чтобы прежний код «убрать ожидание» работал. */
+    const agentName = (who === 'giga') ? 'GigaChat' : 'Zveno';
+    const body = pending ? ('⏳ *' + String(text || '') + '*') : String(text || '');
+    renderMessage(body, 'director', agentName);
+    const node = chatContainer.lastElementChild;
+    return { remove: function () { try { if (node && node.parentNode) node.parentNode.removeChild(node); } catch (e) {} } };
 }
 /* РЕШЕНИЕ + слово Босса: поле «добавить своё» и кнопки «Начать работу» / «Отмена». */
 function buildDuetDecision(onStart, onCancel) {
