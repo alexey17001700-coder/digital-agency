@@ -1345,7 +1345,7 @@ async function runDuetLive(question, messages, userKeys, signal) {
         const meta = DUET_STEP_META[step];
         const pending = addDuetLiveLine(live.box, meta.who, meta.name + ' — ' + meta.title + '…', true);
         try {
-            const txt = await duetAskStep(step, question, talkText(), '', messages, userKeys, signal);
+            const txt = await duetAskStep(step, question, talkText(), sharedCtx, '', messages, userKeys, signal);
             pending.remove();
             addDuetLiveLine(live.box, meta.who, txt);
             talk.push({ who: meta.who, text: txt });
