@@ -1183,6 +1183,48 @@ const DUET_STEP_META = {
     6: { who: 'giga',  name: '🟣 GigaChat', title: 'тест на ошибки' },
     7: { who: 'zveno', name: '🅰️ Zveno', title: 'проверка замечаний' }
 };
+/* =========================================
+   ⚡ ОБЩИЙ КОНТЕКСТ ДУЭТА (приказ Босса)
+   =========================================
+   Раньше каждый шаг дуэта видел ТОЛЬКО вопрос Босса и реплики напарника —
+   ни истории задач, ни того, что делалось раньше. Участник, который был
+   выключен (например, 🟣 GigaChat), подключался к дуэту «с чистого листа».
+   Теперь у дуэта ОДИН общий контекст: последние задачи из истории чата +
+   пометка, кто отсутствовал. Контекст уходит в КАЖДЫЙ шаг — обе модели
+   видят одно и то же. */
+const DUET_CTX_MAX_MSGS = 8;       // сколько последних сообщений берём
+const DUET_CTX_MAX_CHARS = 1800;   // и сколько символов от них оставляем
+const DUET_CTX_MSG_CHARS = 300;    // обрезка одного сообщения
+
+function buildSharedContext(question, messages) {
+    const msgs = Array.isArray(messages) ? messages : [];
+    const parts = [];
+
+    // 1) Кто был выключен ДО дуэта — тому нужен контекст последних задач.
+    try {
+        const absent = JSON.parse(localStorage.getItem('shtabDuetAbsent') || '[]');
+        if (Array.isArray(absent) && absent.length) {
+            parts.push('УЧАСТНИКИ, КОТОРЫЕ БЫЛИ ВЫКЛЮЧЕНЫ ДО ДУЭТА: ' + absent.join(', ') +
+                '. Дай им контекст последних задач — они их не видели.');
+        }
+    } catch (e) {}
+
+    // 2) Последние задачи из истории чата — общая картина для обеих моделей.
+    const tail = msgs.filter(m => m && m.role !== 'system').slice(-DUET_CTX_MAX_MSGS);
+    const lines = [];
+    for (const m of tail) {
+        const who = m.role === 'user' ? 'Босс' : 'Штаб';
+        let txt = typeof m.content === 'string' ? m.content : JSON.stringify(m.content);
+        txt = String(txt || '').replace(/\s+/g, ' ').trim();
+        if (!txt) continue;
+        lines.push(who + ': ' + txt.slice(0, DUET_CTX_MSG_CHARS));
+    }
+    if (lines.length) parts.push('ПОСЛЕДНИЕ ЗАДАЧИ (история):\n' + lines.join('\n'));
+
+    let ctx = parts.join('\n\n');
+    if (ctx.length > DUET_CTX_MAX_CHARS) ctx = ctx.slice(-DUET_CTX_MAX_CHARS);
+    return ctx;
+}
 /* Ждём слово Босса в дуэте. Кнопка ⏹ (стоп) должна это ожидание разбудить,
    иначе обещание зависнет навсегда и чат останется «в работе». */
 let duetDecisionResolver = null;
