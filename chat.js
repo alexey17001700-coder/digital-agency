@@ -1311,13 +1311,14 @@ function buildDuetDecision(onStart, onCancel) {
     return box;
 }
 /* ОДИН шаг дуэта: сервер отвечает обычным choices[0].message.content. */
-async function duetAskStep(step, question, talk, extra, messages, userKeys, signal) {
+async function duetAskStep(step, question, talk, context, extra, messages, userKeys, signal) {
     const res = await fetch(PROXY, {
         method: 'POST', headers: { 'Content-Type': 'application/json' },
         body: JSON.stringify({
             duetStep: step,
             duetQuestion: question || '',
             duetTalk: talk || '',
+            duetContext: context || '',
             duetExtra: extra || '',
             messages: messages || [],
             userKeys: userKeys || {},
