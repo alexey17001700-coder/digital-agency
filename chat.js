@@ -1270,17 +1270,15 @@ function _injectDuetLiveCss() {
 }
 function createDuetLiveBlock() {
     _injectDuetThoughtsCss(); _injectDuetLiveCss();
-    const div = document.createElement('div'); div.className = 'chat-msg msg-director duet-live';
-    const header = document.createElement('div'); header.className = 'msg-name';
-    header.innerHTML = '<span class="msg-avatar">⚡</span> Дуэт';
-    div.appendChild(header);
-    const box = document.createElement('div'); box.className = 'duet-thoughts';
-    const title = document.createElement('div'); title.className = 'duet-thoughts-title';
-    title.textContent = '⚡ Дуэт — живое обсуждение';
-    box.appendChild(title);
-    div.appendChild(box);
-    chatContainer.appendChild(div); chatContainer.scrollTop = chatContainer.scrollHeight;
-    return { div: div, box: box };
+    /* ⚡ ДУЭТ ПИШЕТ В ЧАТ КАК ОБЫЧНЫЕ СООБЩЕНИЯ (приказ Босса).
+       Раньше ВСЕ реплики дуэта складывались в ОДНУ карточку с заголовком
+       «⚡ Дуэт — живое обсуждение». Босс видел не живую переписку, а свёрнутый
+       блок со своей «темой», которая не совпадала с темой задачи.
+       Теперь каждая реплика — ОТДЕЛЬНОЕ обычное сообщение чата от 🅰️ Zveno
+       или 🟣 GigaChat, в общем потоке — как пишет Архитектор и как пишет Босс.
+       Возвращаем скрытый якорь: в него больше ничего не рисуется. */
+    const anchor = document.createElement('div'); anchor.className = 'duet-anchor'; anchor.style.display = 'none';
+    return { div: anchor, box: anchor };
 }
 function addDuetLiveLine(box, who, text, pending) {
     const row = document.createElement('div'); row.className = 'duet-line' + (pending ? ' pending' : '');
