@@ -1369,7 +1369,8 @@ async function runDuetLive(question, messages, userKeys, signal) {
             (extra) => { duetDecisionResolver = null; resolve({ go: true, extra: extra }); },
             () => { duetDecisionResolver = null; resolve({ go: false, extra: '' }); }
         );
-        live.div.appendChild(box);
+        /* Блок РЕШЕНИЯ (поле + кнопки) идёт прямо в чат, а не в скрытый якорь. */
+        chatContainer.appendChild(box);
         chatContainer.scrollTop = chatContainer.scrollHeight;
     });
 
