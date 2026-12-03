@@ -97,7 +97,15 @@ GITHUB_TOKEN=<GITHUB_TOKEN>
 VAPID_PUBLIC=<VAPID_PUBLIC>
 VAPID_PRIVATE=<VAPID_PRIVATE>
 TELEGRAM_TOKEN=<TELEGRAM_TOKEN>
+APK_UPLOAD_TOKEN=<APK_UPLOAD_TOKEN>
 ```
+
+> ⚠️ Строки в `/root/.env` писать с `export` (или запускать `start_all.sh` через
+> `set -a; source /root/.env; set +a`) — иначе Deno как дочерний процесс НЕ увидит
+> переменные, и `/api/upload_apk` вернёт 500 «APK_UPLOAD_TOKEN не задан».
+> После правки `.env` — ОБЯЗАТЕЛЬНО перезапуск: `pkill -f "deno run"; bash /root/start_all.sh`.
+> `APK_UPLOAD_TOKEN` — единственный секрет, который должен совпадать с GitHub Secrets
+> репозитория `window_calc` (имя секрета: `APK_UPLOAD_TOKEN`).
 
 ---
 
