@@ -479,6 +479,14 @@ function applyDuetButton() {
 function setDuet(on) {
     try { localStorage.setItem('shtabDuetOn', on ? 'on' : 'off'); } catch (e) {}
     if (on) {
+        /* ⚡ ОБЩИЙ КОНТЕКСТ: запоминаем, кто был выключен ДО включения дуэта.
+           Этому участнику при подключении дадут контекст последних задач. */
+        const wasOff = [];
+        try {
+            if (!architectEnabled()) wasOff.push('🅰️ Zveno');
+            if (!modelEnabled('gigachat')) wasOff.push('🟣 GigaChat');
+        } catch (e) {}
+        try { localStorage.setItem('shtabDuetAbsent', JSON.stringify(wasOff)); } catch (e) {}
         // Дуэт = оба канала в работе. Выключенные — включаем автоматически.
         if (typeof architectEnabled === 'function' && !architectEnabled()) setArchitectEnabled(true);
         if (typeof modelEnabled === 'function' && !modelEnabled('gigachat')) setModelEnabled('gigachat', true);
