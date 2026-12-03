@@ -911,6 +911,19 @@ const TOOLS = [
     {
         type: "function",
         function: {
+            name: "get_workflow_status",
+            description: "Возвращает статус последнего прогона GitHub Actions (success, failure, in_progress).",
+            parameters: {
+                type: "object",
+                properties: {
+                    repo: { type: "string", description: "Имя репозитория (по умолчанию digital-agency)" }
+                }
+            }
+        }
+    },
+    {
+        type: "function",
+        function: {
             name: "search_in_repo",
             description: "Ищет строку по ВСЕМ файлам репозитория сразу. Возвращает путь, номер строки и её содержимое. Можно ограничить папкой через path.",
             parameters: {
