@@ -1375,7 +1375,7 @@ if (name === "create_github_repo") {
                     if (conclusion === "success") {
                         resultStr += `✅ СБОРКА УСПЕШНА. APK собран и отправлен на сервер.`;
                     } else {
-                        resultStr += `❌ СБОРКА УПАЛА. Проверь BUILD_ERROR.md или используй read_workflow_logs.`;
+                        resultStr += `❌ СБОРКА УПАЛА. Смотри лог прогона в GitHub Actions по ссылке ниже.`;
                     }
                 } else {
                     resultStr += `⏳ СБОРКА ИДЕТ (или в очереди). Подожди немного.`;
