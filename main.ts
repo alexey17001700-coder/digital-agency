@@ -1356,6 +1356,37 @@ if (name === "create_github_repo") {
             return executeHackCommand(args.command);
         }
 
+        if (name === "get_workflow_status") {
+            const repo = (args.repo && typeof args.repo === "string" && args.repo.trim()) ? args.repo.trim() : REPO_NAME;
+            try {
+                const runs = await gitAPI(`actions/runs?per_page=1&branch=main`, "GET", null, repo);
+                if (!runs || !runs.workflow_runs || !runs.workflow_runs.length) {
+                    return `В репозитории ${repo} еще не было ни одной сборки.`;
+                }
+                const run = runs.workflow_runs[0];
+                const status = run.status; // queued, in_progress, completed
+                const conclusion = run.conclusion; // success, failure, cancelled, null
+                const commitMsg = run.head_commit?.message || "без сообщения";
+
+                let resultStr = `Статус последней сборки в ${repo}:\n`;
+                resultStr += `- Статус: ${status}\n`;
+                if (status === "completed") {
+                    resultStr += `- Результат: ${conclusion}\n`;
+                    if (conclusion === "success") {
+                        resultStr += `✅ СБОРКА УСПЕШНА. APK собран и отправлен на сервер.`;
+                    } else {
+                        resultStr += `❌ СБОРКА УПАЛА. Проверь BUILD_ERROR.md или используй read_workflow_logs.`;
+                    }
+                } else {
+                    resultStr += `⏳ СБОРКА ИДЕТ (или в очереди). Подожди немного.`;
+                }
+                resultStr += `\n- Коммит: "${commitMsg}"\n- Время: ${run.created_at}\n- Ссылка: ${run.html_url}`;
+                return resultStr;
+            } catch (e: any) {
+                return `Ошибка проверки статуса: ${e.message}`;
+            }
+        }
+
         return `Ошибка: неизвестный инструмент "${name}".`;
     } catch (e: any) {
         return `Ошибка выполнения ${name}: ${e.message}`;
