@@ -2203,7 +2203,7 @@ async function duetStepOnce(
             const si = fm.findIndex((m: any) => m.role === "system");
             if (si !== -1) fm[si].content = DUET_FINAL_PROMPT;
             else fm.unshift({ role: "system", content: DUET_FINAL_PROMPT });
-            let note = `[ОБСУЖДЕНИЕ ДУЭТА — учти, но в ответе Боссу НЕ пересказывай]\n${t}`;
+            let note = `${ctx}[ОБСУЖДЕНИЕ ДУЭТА — учти, но в ответе Боссу НЕ пересказывай]\n${t}`;
             if (extra && extra.trim()) note += `\n\n[ДОБАВКА БОССА — обязательна к учёту]\n${extra.trim()}`;
             fm.push({ role: "user", content: note });
             zlog(`[DUET] шаг 8 — финал Zveno (добавка Босса: ${extra && extra.trim() ? "есть" : "нет"})`);
