@@ -427,7 +427,10 @@ window.ensureVisionButton = ensureVisionButton;
    Состояние хранится на устройстве (shtabDuetOn), в код ключи не пишутся.
    Саму цепочку гоняет СЕРВЕР (main.ts) — клиент лишь отправляет model="duet".
    ========================================= */
-function duetEnabled() { try { return localStorage.getItem('shtabDuetOn') === 'on'; } catch (e) { return false; } }
+/* ⚡ РЕЖИМ «ДУЭТ» УДАЛЁН ПО ПРИКАЗУ БОССА.
+   Функция оставлена как заглушка: её вызывают другие места (кнопки каналов,
+   лимит таймера, supervisor.js). Всегда false — дуэт включить нельзя. */
+function duetEnabled() { return false; }
 function _injectDuetCss() {
     if (document.getElementById('duetCss')) return;
     const st = document.createElement('style'); st.id = 'duetCss';
