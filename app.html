@@ -339,12 +339,22 @@
             // создаст — убираем и следим, чтобы не вернулась.
             (function killDuetButton() {
                 const kill = () => {
+                    // 1) по id — так кнопку создаёт chat.js
                     const d = document.getElementById('btnDuet');
                     if (d && d.parentNode) d.parentNode.removeChild(d);
+                    // 2) по тексту — страховка, если id когда-то переименуют
+                    document.querySelectorAll('button').forEach(b => {
+                        const t = b.textContent || '';
+                        if (/Дуэт/i.test(t) && b.parentNode) b.parentNode.removeChild(b);
+                    });
                 };
                 kill();
-                const panel = document.getElementById('modeExtra') || document.body;
-                try { new MutationObserver(kill).observe(panel, { childList: true }); } catch (e) {}
+                // Следим за ВСЕЙ страницей: кнопка может появиться где угодно,
+                // а не только в панели режимов.
+                try { new MutationObserver(kill).observe(document.body, { childList: true, subtree: true }); } catch (e) {}
+                // Добиваем, если старый chat.js вставит её позже загрузки.
+                let n = 0;
+                const iv = setInterval(() => { kill(); if (++n > 30) clearInterval(iv); }, 1000);
             })();
 
             // Плашка версии и счётчика правок ШТАБА (shtab_version.json).
