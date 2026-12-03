@@ -2175,22 +2175,27 @@ async function duetStepOnce(
 
     const q = question || "(вопрос не передан)";
     const t = talk || "(обсуждения пока нет)";
+    /* ⚡ ОБЩИЙ КОНТЕКСТ ДУЭТА (приказ Босса): последние задачи + кто отсутствовал.
+       Уходит в КАЖДЫЙ шаг — обе модели видят одно и то же. */
+    const ctx = context && context.trim()
+        ? `[ОБЩИЙ КОНТЕКСТ ДУЭТА — видят обе модели]\n${context.trim()}\n\n`
+        : "";
 
     switch (step) {
         case 1:
-            return await zShort(DUET_BRIEF_PROMPT, `ВОПРОС БОССА:\n${q}`, DUET_BRIEF_TOKENS);
+            return await zShort(DUET_BRIEF_PROMPT, `${ctx}ВОПРОС БОССА:\n${q}`, DUET_BRIEF_TOKENS);
         case 2:
-            return await gShort(DUET_DESIGN_PROMPT, `ВОПРОС БОССА:\n${q}\n\nЧЕРНОВИК ZVENO:\n${t}`, DUET_REMARK_TOKENS);
+            return await gShort(DUET_DESIGN_PROMPT, `${ctx}ВОПРОС БОССА:\n${q}\n\nЧЕРНОВИК ZVENO:\n${t}`, DUET_REMARK_TOKENS);
         case 3:
-            return await zShort(DUET_PLAN_PROMPT, `ВОПРОС БОССА:\n${q}\n\nОБСУЖДЕНИЕ:\n${t}`, DUET_BRIEF_TOKENS);
+            return await zShort(DUET_PLAN_PROMPT, `${ctx}ВОПРОС БОССА:\n${q}\n\nОБСУЖДЕНИЕ:\n${t}`, DUET_BRIEF_TOKENS);
         case 4:
-            return await gShort(DUET_3D_PROMPT, `ВОПРОС БОССА:\n${q}\n\nОБСУЖДЕНИЕ:\n${t}`, DUET_REMARK_TOKENS);
+            return await gShort(DUET_3D_PROMPT, `${ctx}ВОПРОС БОССА:\n${q}\n\nОБСУЖДЕНИЕ:\n${t}`, DUET_REMARK_TOKENS);
         case 5:
-            return await zShort(DUET_SUMMARY_PROMPT, `ВОПРОС БОССА:\n${q}\n\nОБСУЖДЕНИЕ:\n${t}`, DUET_BRIEF_TOKENS);
+            return await zShort(DUET_SUMMARY_PROMPT, `${ctx}ВОПРОС БОССА:\n${q}\n\nОБСУЖДЕНИЕ:\n${t}`, DUET_BRIEF_TOKENS);
         case 6:
-            return await gShort(DUET_ERRORS_PROMPT, `ВОПРОС БОССА:\n${q}\n\nПЛАН И ОБСУЖДЕНИЕ:\n${t}`, DUET_CHECK_TOKENS);
+            return await gShort(DUET_ERRORS_PROMPT, `${ctx}ВОПРОС БОССА:\n${q}\n\nПЛАН И ОБСУЖДЕНИЕ:\n${t}`, DUET_CHECK_TOKENS);
         case 7:
-            return await zShort(DUET_VERIFY_PROMPT, `ВОПРОС БОССА:\n${q}\n\nОБСУЖДЕНИЕ И ПРОВЕРКА:\n${t}`, DUET_CHECK_TOKENS);
+            return await zShort(DUET_VERIFY_PROMPT, `${ctx}ВОПРОС БОССА:\n${q}\n\nОБСУЖДЕНИЕ И ПРОВЕРКА:\n${t}`, DUET_CHECK_TOKENS);
         case 8: {
             /* ФИНАЛ: Zveno делает работу. Инструменты ВКЛЮЧЕНЫ.
                В конец истории добавляем обсуждение и ДОБАВКУ БОССА. */
