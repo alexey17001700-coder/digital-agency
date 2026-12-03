@@ -1337,6 +1337,8 @@ async function runDuetLive(question, messages, userKeys, signal) {
     const live = createDuetLiveBlock();
     const talk = [];
     const talkText = () => talk.map(l => (l.who === 'zveno' ? '🅰️ Zveno' : '🟣 GigaChat') + ': ' + l.text).join('\n');
+    /* ⚡ ОБЩИЙ КОНТЕКСТ: собираем ОДИН раз на весь дуэт и шлём в каждый шаг. */
+    const sharedCtx = buildSharedContext(question, messages);
     let failed = 0;
 
     for (let step = 1; step <= 7; step++) {
