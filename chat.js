@@ -1385,7 +1385,7 @@ async function runDuetLive(question, messages, userKeys, signal) {
     const pendingFinal = addDuetLiveLine(live.box, 'zveno', '🅰️ Zveno — делает работу…', true);
     let finalText = '';
     try {
-        finalText = await duetAskStep(8, question, talkText(), decision.extra, messages, userKeys, signal);
+        finalText = await duetAskStep(8, question, talkText(), sharedCtx, decision.extra, messages, userKeys, signal);
     } catch (e) {
         pendingFinal.remove();
         if (e && e.name === 'AbortError') throw e;
