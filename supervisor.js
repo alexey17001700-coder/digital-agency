@@ -68,10 +68,7 @@
        запроса подряд, поэтому и предел ожидания вдвое больше.
        Состояние берём у chat.js (duetEnabled), с запасным чтением
        localStorage — надзиратель остаётся самостоятельным файлом. */
-    function supDuetOn() {
-        try { if (typeof window.duetEnabled === 'function') return !!window.duetEnabled(); } catch (e) {}
-        try { return localStorage.getItem('shtabDuetOn') === 'on'; } catch (e) { return false; }
-    }
+    function supDuetOn() { return false; }  /* ⚡ ДУЭТ УДАЛЁН: надзиратель всегда в одиночном режиме */
     /* Предел ожидания под текущий режим: одиночный ответ или ⚡ дуэт. */
     function supLimitMs() { return supDuetOn() ? SUP_DUET_LIMIT_MS : SUP_LIMIT_MS; }
     /* Тот же ли владелец ведёт задачу. ⚡ Дуэт ведёт ОБА канала сразу,
