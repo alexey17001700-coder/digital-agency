@@ -329,6 +329,19 @@
             }
             if (failed.length) showBootError('Не загрузились файлы: ' + failed.join(', '));
 
+            // СТРАХОВКА (приказ Босса): кнопка «⚡ Дуэт» удалена из Штаба.
+            // Если старая версия chat.js придёт из кэша браузера и снова её
+            // создаст — убираем и следим, чтобы не вернулась.
+            (function killDuetButton() {
+                const kill = () => {
+                    const d = document.getElementById('btnDuet');
+                    if (d && d.parentNode) d.parentNode.removeChild(d);
+                };
+                kill();
+                const panel = document.getElementById('modeExtra') || document.body;
+                try { new MutationObserver(kill).observe(panel, { childList: true }); } catch (e) {}
+            })();
+
             // Плашка версии и счётчика правок ШТАБА (shtab_version.json).
             if (typeof loadVersionCounter === 'function') loadVersionCounter();
             if (typeof startVersionAutoRefresh === 'function') startVersionAutoRefresh();
