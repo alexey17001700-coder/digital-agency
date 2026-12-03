@@ -2142,6 +2142,7 @@ async function duetStepOnce(
     step: number,
     question: string,
     talk: string,
+    context: string,
     extra: string,
     messages: any[],
     userKeys: any,
