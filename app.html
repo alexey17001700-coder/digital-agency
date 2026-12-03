@@ -103,6 +103,11 @@
       pointer-events: none; word-break: break-word;
     }
     #nc-toast.on { opacity: 1; transform: translateY(0); }
+
+    /* СТРАХОВКА (приказ Босса): кнопки «⚡ Дуэт» в Штабе быть не должно.
+       CSS грузится с меткой времени (?v=timestamp), поэтому правило
+       срабатывает даже если старый chat.js придёт из кэша браузера. */
+    #btnDuet { display: none !important; }
     </style>
     <script>
         const timestamp = new Date().getTime();
