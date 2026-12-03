@@ -2374,8 +2374,106 @@ async function handleGitHubProxy(req: Request): Promise<Response> {
 // =========================================
 // СЕРВЕР (БЕЗ ДУБЛЕЙ WSROOMS)
 // =========================================
+// =========================================
+// 📦 ЗАГРУЗКА APK НА СЕРВЕР (HTTP вместо SSH)
+// =========================================
+/* Принимает multipart/form-data от GitHub Actions:
+   - поле "apk"     → файл, кладём в /root/apk/latest.apk
+   - поле "version" → строка, кладём в /root/apk/version.json
+     (можно прислать готовый JSON {"version","url"} — он сохранится как есть,
+      либо просто номер версии — сервер сам обернёт его в JSON).
+   🔒 Защита: заголовок Authorization: Bearer <APK_UPLOAD_TOKEN>.
+   Сам токен живёт ТОЛЬКО в переменной окружения сервера (/root/.env),
+   в коде и в репозитории он не хранится. */
+const APK_DIR = Deno.env.get("APK_DIR") || "/root/apk";
+const APK_UPLOAD_TOKEN = Deno.env.get("APK_UPLOAD_TOKEN") || "";
+const APK_PUBLIC_URL = Deno.env.get("APK_PUBLIC_URL") || "https://shtab-boss.duckdns.org:8443/apk/latest.apk";
+
+async function handleUploadApk(request: Request) {
+    // 1. Проверка ключа
+    if (!APK_UPLOAD_TOKEN) {
+        return json({ success: false, error: "APK_UPLOAD_TOKEN не задан на сервере" }, 500);
+    }
+    const auth = request.headers.get("Authorization") || "";
+    const token = auth.startsWith("Bearer ") ? auth.slice(7).trim() : "";
+    if (token !== APK_UPLOAD_TOKEN) {
+        return json({ success: false, error: "Доступ запрещен: неверный ключ загрузки" }, 401);
+    }
+
+    // 2. Разбор формы
+    let form: FormData;
+    try {
+        form = await request.formData();
+    } catch (e: any) {
+        return json({ success: false, error: "Не удалось разобрать form-data: " + String((e && e.message) || e) }, 400);
+    }
+
+    const apk = form.get("apk");
+    const versionRaw = form.get("version");
+
+    if (!apk || typeof (apk as any).arrayBuffer !== "function") {
+        return json({ success: false, error: 'Файл APK не получен (ожидается поле "apk")' }, 400);
+    }
+    const apkFile = apk as File;
+    if (!apkFile.size) {
+        return json({ success: false, error: "Присланный APK пустой (0 байт)" }, 400);
+    }
+
+    // 3. Папка + запись APK
+    try {
+        await Deno.mkdir(APK_DIR, { recursive: true });
+    } catch (_e) { /* папка уже есть — ок */ }
+
+    const apkPath = `${APK_DIR}/latest.apk`;
+    try {
+        const bytes = new Uint8Array(await apkFile.arrayBuffer());
+        await Deno.writeFile(apkPath, bytes);
+    } catch (e: any) {
+        return json({ success: false, error: "Не удалось записать APK: " + String((e && e.message) || e) }, 500);
+    }
+
+    // 4. version.json — из формы, либо собираем сами
+    let versionJson: string;
+    if (typeof versionRaw === "string" && versionRaw.trim()) {
+        const raw = versionRaw.trim();
+        try {
+            JSON.parse(raw);                       // прислали готовый JSON
+            versionJson = raw.endsWith("\n") ? raw : raw + "\n";
+        } catch {
+            versionJson = JSON.stringify({        // прислали просто номер версии
+                version: raw,
+                url: APK_PUBLIC_URL
+            }) + "\n";
+        }
+    } else {
+        versionJson = JSON.stringify({ version: "unknown", url: APK_PUBLIC_URL }) + "\n";
+    }
+
+    const verPath = `${APK_DIR}/version.json`;
+    try {
+        await Deno.writeTextFile(verPath, versionJson);
+    } catch (e: any) {
+        return json({ success: false, error: "Не удалось записать version.json: " + String((e && e.message) || e) }, 500);
+    }
+
+    console.log(`📦 APK загружен: ${apkPath} (${apkFile.size} байт), version.json обновлён`);
+
+    return json({
+        success: true,
+        message: "APK и version.json загружены",
+        apk: apkPath,
+        apkSize: apkFile.size,
+        version: versionJson.trim()
+    });
+}
+
 Deno.serve(async (request) => {
     if (request.method === "OPTIONS") return new Response(null, { headers: corsHeaders });
+
+    // 📦 ЗАГРУЗКА APK — ДО разбора JSON: здесь multipart/form-data, а не JSON
+    if (new URL(request.url).pathname === "/api/upload_apk") {
+        return await handleUploadApk(request);
+    }
 
     // GIT РАДАР — прокси GitHub
     if (new URL(request.url).pathname.startsWith("/api/github/")) {
