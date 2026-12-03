@@ -443,7 +443,7 @@ function _injectDuetCss() {
 /* Кнопка «⚡ Дуэт» ставится в панель режимов рядом с 🟣 GigaChat.
    HTML не трогаем — кнопка создаётся здесь и живёт как остальные mode-btn. */
 function ensureDuetButton() {
-    if (document.getElementById('btnDuet')) return;
+    return; /* ⚡ ДУЭТ УДАЛЁН: кнопка не создаётся, панель режимов без изменений */
     const anchor = document.getElementById('btnGigaChat');
     if (!anchor || !anchor.parentNode) return;
     _injectDuetCss();
