@@ -2670,6 +2670,7 @@ Deno.serve(async (request) => {
                 step,
                 String(body.duetQuestion || "").slice(0, 4000),
                 String(body.duetTalk || "").slice(0, 12000),
+                String(body.duetContext || "").slice(0, 4000),
                 String(body.duetExtra || "").slice(0, 2000),
                 dMsgs, dKeys, dGcKey
             );
