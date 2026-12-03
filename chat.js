@@ -502,7 +502,7 @@ function setDuet(on) {
             : '⚡ *[Режим «Дуэт» выключен — отвечает одна модель.]*', 'director', 'Оркестратор');
     }
 }
-function toggleDuet() { setDuet(!duetEnabled()); }
+function toggleDuet() { /* ⚡ ДУЭТ УДАЛЁН */ return; }
 window.duetEnabled = duetEnabled;
 window.toggleDuet = toggleDuet;
 window.setDuet = setDuet;
