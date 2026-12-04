@@ -1,10 +1,10 @@
 {
   "app": "digital-agency",
   "name": "Штаб: Броня",
-  "version": "66",
-  "build": 66,
-  "shellBuild": 75,
-  "edits": 1,
+  "version": "67",
+  "build": 67,
+  "shellBuild": 76,
+  "edits": 2,
   "limit": 5,
   "log": [
     {
