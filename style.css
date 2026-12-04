@@ -233,7 +233,7 @@ button.send-btn.stop-active { background: #ff0055; color: #fff; animation: pulse
     border: 2px solid transparent !important;
     background:
         linear-gradient(#141414, #141414) padding-box,
-        conic-gradient(from var(--glow-angle),
+        conic-gradient(from var(--glow-angle, 0deg),
             rgba(255, 215, 0, 0.10) 0deg,
             #ffd700 28deg,
             #fffbe6 44deg,
