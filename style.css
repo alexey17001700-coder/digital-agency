@@ -216,15 +216,43 @@ button.send-btn.stop-active { background: #ff0055; color: #fff; animation: pulse
 @keyframes blink-red-api { 0%, 100% { background-color: transparent; border: 2px solid #ff0055; color: #ff0055; } 50% { background-color: rgba(255, 0, 85, 0.3); border: 2px solid #ff0055; color: #ff0055; box-shadow: 0 0 10px #ff0055; } }
 #btnApiKeys.needs-keys { animation: blink-red-api 1s infinite !important; border: 2px solid #ff0055 !important; color: #ff0055 !important; }
 
-/* --- МИГАНИЕ КНОПКИ «ОБНОВИТЬ ШТАБ» ---
+/* --- БЕГУЩИЕ ОГОНЬКИ ПО КОНТУРУ КНОПКИ «ОБНОВИТЬ ШТАБ» ---
    sync.sh подтягивает новый код каждые 10 с, но страница в телефоне остаётся
    старой, пока её не обновишь. Как только chat.js на сервере изменился —
-   кнопка «🔄 Обновить штаб» начинает мигать жёлтым. */
-@keyframes blink-refresh {
-    0%, 100% { background: #333; color: #aaa; box-shadow: none; }
-    50% { background: #ffd700; color: #000; box-shadow: 0 0 12px #ffd700; }
+   по рамке кнопки «🔄 Обновить» начинают бежать золотые огоньки. */
+@property --glow-angle {
+    syntax: '<angle>';
+    initial-value: 0deg;
+    inherits: false;
 }
-.mode-btn.needs-update { animation: blink-refresh 1s infinite !important; }
+@keyframes glow-run {
+    to { --glow-angle: 360deg; }
+}
+.mode-btn.needs-update {
+    position: relative;
+    border: 2px solid transparent !important;
+    background:
+        linear-gradient(#141414, #141414) padding-box,
+        conic-gradient(from var(--glow-angle),
+            rgba(255, 215, 0, 0.10) 0deg,
+            #ffd700 28deg,
+            #fffbe6 44deg,
+            #ffd700 60deg,
+            rgba(255, 215, 0, 0.10) 88deg,
+            rgba(255, 215, 0, 0.10) 148deg,
+            #ffd700 176deg,
+            #fffbe6 192deg,
+            #ffd700 208deg,
+            rgba(255, 215, 0, 0.10) 236deg,
+            rgba(255, 215, 0, 0.10) 296deg,
+            #ffd700 324deg,
+            #fffbe6 340deg,
+            #ffd700 356deg,
+            rgba(255, 215, 0, 0.10) 360deg) border-box !important;
+    color: #ffd700 !important;
+    animation: glow-run 1.8s linear infinite !important;
+    box-shadow: 0 0 12px rgba(255, 215, 0, 0.5) !important;
+}
 
 /* =========================================
    --- ПОГОДНАЯ КАРТОЧКА ---
