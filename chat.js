@@ -329,7 +329,7 @@ function updateGigaChatButtonVisual() {
     const duet = (typeof duetEnabled === 'function') && duetEnabled();
     if (isGigaChatActive() || duet) {
         b.classList.add('active');
-        b.innerText = duet ? '🟣 GigaChat: ДУЭТ' : '🟣 GigaChat: ВКЛ';
+        b.innerText = '🟣 GigaChat: ВКЛ';
         b.style.borderColor = '#7B61FF';
         b.style.color = '#b9a8ff';
         b.style.background = 'rgba(123,97,255,.16)';
