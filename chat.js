@@ -220,7 +220,7 @@ function updateArchitectButtonVisual() {
     const duet = (typeof duetEnabled === 'function') && duetEnabled();
     if (architectEnabled() || duet) {
         b.classList.add('active', 'mode-on');
-        b.innerText = duet ? '🅰️ Zveno: ДУЭТ' : '🅰️ Zveno: ВКЛ';
+        b.innerText = '🅰️ Zveno: ВКЛ';
         b.style.borderColor = '#00e5ff';
         b.style.color = '#00e5ff';
         b.style.background = 'rgba(0,229,255,.14)';
