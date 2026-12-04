@@ -313,6 +313,32 @@
         const splashScreen = document.getElementById('splash-screen');
         appFrame.src = "app.html?v=" + Date.now();
 
+        // СТРАХОВКА (приказ Босса): кнопки «⚡ Дуэт» быть не должно ни при каком кэше.
+        // Раньше убийца жил внутри app.html — если кадр приходил из кэша браузера,
+        // страховки не было и кнопка возвращалась. Теперь убийца живёт в ОБОЛОЧКЕ:
+        // она загружается всегда и заглядывает внутрь кадра (тот же origin).
+        (function killDuetInFrame() {
+            const kill = () => {
+                try {
+                    const f = appFrame;
+                    const doc = f && f.contentDocument;
+                    if (!doc) return;
+                    const d = doc.getElementById('btnDuet');
+                    if (d && d.parentNode) d.parentNode.removeChild(d);
+                    doc.querySelectorAll('button').forEach(b => {
+                        if (/Дуэт/i.test(b.textContent || '') && b.parentNode) b.parentNode.removeChild(b);
+                    });
+                } catch (e) {}
+            };
+            kill();
+            setInterval(kill, 1000);
+            try {
+                appFrame.addEventListener('load', () => {
+                    kill(); setTimeout(kill, 300); setTimeout(kill, 1500);
+                });
+            } catch (e) {}
+        })();
+
         // === ЖИВОЕ ОБНОВЛЕНИЕ ШТАБА — БЕЗ ВИДИМЫХ ПЕРЕЗАГРУЗОК ===
         // Босс: «версия наверху сменилась, а Штаб не обновился» + «хочу, чтобы
         // Штаб обновлялся сам, без видимых перезагрузок».
