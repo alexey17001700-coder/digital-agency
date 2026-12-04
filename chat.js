@@ -2131,8 +2131,8 @@ function validSearchMatch(text) {
    и приходит ошибка "maximum context length is 128000 tokens".
    Режем историю: системный промпт всегда на месте, дальше — только
    последние сообщения в пределах бюджета. */
-const MAX_HISTORY_CHARS = 60000;   // ~20k токенов текста: с запасом под ответ и инструменты
-const MAX_HISTORY_MSGS = 40;
+const MAX_HISTORY_CHARS = 400000;  // ~100k токенов: почти весь лимит модели (128k), с запасом под ответ и инструменты
+const MAX_HISTORY_MSGS = 200;
 
 function trimHistory(messages) {
     if (!Array.isArray(messages) || messages.length === 0) return messages;
