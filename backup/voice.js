@@ -1,15 +1,18 @@
 // Озвучка идёт на СВОЙ сервер (main.ts) → edge-tts. Бесплатно, без ключей.
-// ВАЖНО: в Caddy корень домена уже проброшен на main.ts (там же ходит и чат),
-// а отдельный маршрут /tts не прописан — поэтому POST на /tts отдавал 405.
-// main.ts обрабатывает озвучку на ЛЮБОМ пути, значит корень домена работает.
-// Список адресов: пробуем по очереди, первый ответивший аудио — рабочий.
+// ❗ ПРИЧИНА 405 НАЙДЕНА И УБРАНА: в списке был ОТНОСИТЕЛЬНЫЙ адрес "/tts".
+// Он уходит не на наш сервер, а на GitHub Pages (оттуда грузится сам Штаб),
+// а Pages на POST отвечает «405 Method Not Allowed». Из-за него в тост летел
+// «Сервер 405», хотя сервер озвучки был жив. Относительных адресов БОЛЬШЕ НЕТ.
+// Порядок: явный маршрут Caddy /tts → затем корень домена (main.ts ловит
+// озвучку на ЛЮБОМ пути, там же ходит и чат).
 const TTS_HOST = "https://shtab-boss.duckdns.org:8443";
-const TTS_ENDPOINTS = [TTS_HOST, TTS_HOST + "/tts", "/tts"];
+const TTS_ENDPOINTS = [TTS_HOST + "/tts", TTS_HOST];
 let TTS_PROXY = TTS_ENDPOINTS[0];
 
 // Отправка запроса на синтез: перебирает адреса, пока не получит аудио.
+// Ошибки собираем ПО КАЖДОМУ адресу — Босс сразу видит, кто именно ответил 405/500.
 async function ttsFetch(body) {
-    let lastErr = null;
+    const errors = [];
     for (let i = 0; i < TTS_ENDPOINTS.length; i++) {
         const url = TTS_ENDPOINTS[i];
         try {
@@ -20,10 +23,10 @@ async function ttsFetch(body) {
             });
             const ct = res.headers.get('Content-Type') || '';
             if (res.ok && ct.indexOf('audio') > -1) { TTS_PROXY = url; return res; }
-            lastErr = new Error('Сервер ' + res.status + (ct ? ' · ' + ct.split(';')[0] : ''));
-        } catch (e) { lastErr = e; }
+            errors.push(url + ' → HTTP ' + res.status + (ct ? ' · ' + ct.split(';')[0] : ''));
+        } catch (e) { errors.push(url + ' → ' + ((e && e.message) || e)); }
     }
-    throw lastErr || new Error('Сервер озвучки не ответил');
+    throw new Error(errors.join('  |  ') || 'Сервер озвучки не ответил');
 }
 let isVoiceEnabled = localStorage.getItem('shtabVoiceEnabled') === 'true';
 let agentVoiceSettings = {};
@@ -56,12 +59,18 @@ function stopVoice() {
 function toggleVoice() {
     isVoiceEnabled = !isVoiceEnabled; localStorage.setItem('shtabVoiceEnabled', isVoiceEnabled);
     const btn = document.getElementById('btnVoiceToggle');
-    if (btn) { btn.innerText = isVoiceEnabled ? '🗣️ Озвучка: ВКЛ' : '🗣️ Озвучка: ВЫКЛ'; btn.classList.toggle('active', isVoiceEnabled); }
+    // mode-on оставляет кнопку видимой в свёрнутой панели режимов.
+    if (btn) { btn.innerText = isVoiceEnabled ? '🗣️ Озвучка: ВКЛ' : '🗣️ Озвучка: ВЫКЛ'; btn.classList.toggle('active', isVoiceEnabled); btn.classList.toggle('mode-on', isVoiceEnabled); }
     if (!isVoiceEnabled) stopVoice();
 }
 
-async function speakText(text, agentName) {
-    if (!isVoiceEnabled || agentVoiceSettings[agentName] === false) return;
+async function speakText(text, agentName, force) {
+    // force = true — Босс САМ нажал 🔊, значит озвучить надо ВСЕГДА,
+    // даже если общий переключатель 🗣️ выключен. Раньше тап по 🔊 при
+    // выключенной озвучке молча ничего не делал (ни звука, ни ошибки) —
+    // выглядело как «озвучка сломана». Теперь 🔊 работает всегда.
+    // 🔊 РУЧНОЙ ТАП БОССА (force) ОБХОДИТ ВСЕ запреты: и общий 🗣️, и «не озвучивать агента».
+    if (!force && (!isVoiceEnabled || agentVoiceSettings[agentName] === false)) return;
     let cleanText = text.replace(/```[\s\S]*?```/g, ' [Код] ').replace(/[*#_`]/g, '').replace(/\[.*?\]/g, '').trim();
     if (!cleanText) return;
 
@@ -72,40 +81,412 @@ async function speakText(text, agentName) {
     const _base = (typeof AGENT_VOICES !== 'undefined' && AGENT_VOICES[agentName]) ? AGENT_VOICES[agentName] : { voice: "ru-RU-SvetlanaNeural", emotion: "neutral" };
     const v = _ov ? _ov : (defaultVoice ? { voice: defaultVoice, emotion: _base.emotion } : _base);
 
+    const _t0 = Date.now();
     try {
         const res = await ttsFetch(ttsBody(cleanText, v.voice, v.emotion));
-        if (!isVoiceEnabled) return;
+        if (!force && !isVoiceEnabled) return;
         const blob = await res.blob();
-        if (!isVoiceEnabled) return;
-        if (blob.size < 200) throw new Error("Нет аудио");
-        currentAudio = new Audio(URL.createObjectURL(blob));
-        await currentAudio.play();
+        if (!force && !isVoiceEnabled) return;
+        if (blob.size < 200) throw new Error("аудио пришло пустым (" + blob.size + " Б)");
+        const _url = URL.createObjectURL(blob);
+        currentAudio = new Audio(_url);
+        currentAudio.preload = 'auto';
+        try { currentAudio.setAttribute('playsinline', ''); } catch (e2) {}
+        try {
+            await currentAudio.play();
+            ttsLastError = 'ok: ' + v.voice + ' · ' + (Date.now() - _t0) + ' мс';
+            ttsToastOk('🔊 Голос: ' + String(v.voice).replace('Neural', '') + ' · ' + Math.round(blob.size / 1024) + ' КБ · ' + (Date.now() - _t0) + ' мс');
+            return;
+        } catch (playErr) {
+            // АВТОЗАПУСК ЗАБЛОКИРОВАН (Android/iOS: звук только по тапу).
+            // Даём мини-плеер — Босс тапает ▶ и слышит голос. И сразу дублируем телефоном.
+            showTapPlayer(_url);
+            ttsToast('Автозапуск заблокирован браузером — тапни ▶ на плашке');
+            ttsLastError = 'автозапуск заблокирован: ' + ((playErr && playErr.name) || playErr);
+            phoneSpeak(cleanText, agentName);
+            return;
+        }
     } catch (e) {
         ttsLastError = 'озвучка: ' + (e && e.message ? e.message : e) + ' → голос телефона';
         ttsToast(ttsLastError);
         const _dg = document.getElementById('vlabDiag');
         if (_dg) _dg.textContent = ttsLastError;
-        if (!isVoiceEnabled) return;
+        if (!isVoiceEnabled && !force) return;
         phoneSpeak(cleanText, agentName);
     }
 }
+// 🔊 Босс нажал «озвучить» вручную — читаем ВСЕГДА, независимо от 🗣️.
+window.speakNow = function (text, agentName) { return speakText(text, agentName, true); };
 
 let recognition = null; let isListening = false;
+let micUserStopped = true;   // Босс сам выключил микрофон?
+let micRestarts = 0;         // сколько раз авто-перезапускали (защита от петли)
+// ── Защита от дублей при голосовом вводе (главная боль на iPhone) ──
+let micBase = '';            // текст, который был в поле ДО старта микрофона
+let micPhrase = '';          // накопленный текст ТЕКУЩЕЙ фразы
+let micConsumed = 0;         // сколько результатов движка уже учтено (защита от повторов)
+let micLastCount = 0;        // сколько результатов пришло в последнем событии
+let micLockUntil = 0;        // до этого времени результаты игнорируем (поздние «хвосты»)
+let micLive = '';            // промежуточный (нефинальный) текст — спасение, если движок не финалил
+let micSendTimer = null;     // отложенная отправка — ждём, пока Босс договорит
+let micLastSent = '';        // последняя отправленная фраза — защита от повторов
+let micLastSentAt = 0;       // когда отправили — повтор гасим только в пределах 4 сек
+const MIC_SEND_DELAY = 3500; // пауза перед отправкой, мс (было 2000 — Босс просил длиннее)
+const MIC_SILENCE_MS = 8000; // тишина 8 сек — микрофон выключается сам, не висит (было 4000)
+const MIC_MAX_MS = 30000;    // потолок сессии 30 сек — дольше не слушаем (было 12000)
+let micSilenceTimer = null;  // тишина: ждём, Босс ещё говорит или уже всё
+let micMaxTimer = null;      // жёсткий потолок сессии
+// Слова-команды: голосом «стоп» — микрофон гаснет сразу.
+const MIC_STOP_WORDS = ['стоп', 'хватит', 'отмена', 'выключи микрофон', 'выключить микрофон', 'молчи', 'замолчи', 'stop', 'cancel'];
+function micIsStop(phrase) {
+    const t = String(phrase || '').toLowerCase().replace(/[.,!?]/g, '').trim();
+    if (!t) return false;
+    // 1) фраза ЦЕЛИКОМ — это команда («стоп», «выключи микрофон»)
+    for (let i = 0; i < MIC_STOP_WORDS.length; i++) if (t === MIC_STOP_WORDS[i]) return true;
+    // 2) команда ПРОЗВУЧАЛА В КОНЦЕ фразы: «включи свет стоп» — раньше не
+    // срабатывало, потому что сверялось только полное совпадение.
+    const tail = t.split(/\s+/).slice(-2).join(' ');
+    for (let i = 0; i < MIC_STOP_WORDS.length; i++) {
+        if (MIC_STOP_WORDS[i].indexOf(' ') > -1) { if (tail === MIC_STOP_WORDS[i]) return true; }
+    }
+    // 3) одиночное слово-команда где угодно («стоп», «хватит», «молчи»)
+    const words = t.split(/\s+/);
+    const oneWord = ['стоп', 'хватит', 'отмена', 'молчи', 'замолчи', 'stop', 'cancel'];
+    for (let i = 0; i < words.length; i++) if (oneWord.indexOf(words[i]) > -1) return true;
+    return false;
+}
+// Убирает слово-команду из фразы: «включи свет стоп» → «включи свет».
+// Нужно, чтобы вместе со «стоп» не потерялся реальный текст.
+function micStripStop(phrase) {
+    const src = String(phrase || '');
+    const oneWord = ['стоп', 'хватит', 'отмена', 'молчи', 'замолчи', 'stop', 'cancel'];
+    const multi = ['выключи микрофон', 'выключить микрофон'];
+    let out = src;
+    for (let i = 0; i < multi.length; i++) {
+        out = out.replace(new RegExp('\\s*' + multi[i] + '\\s*', 'gi'), ' ');
+    }
+    const words = out.split(/\s+/).filter(function (w) {
+        return oneWord.indexOf(String(w).toLowerCase().replace(/[.,!?]/g, '')) === -1;
+    });
+    return words.join(' ').replace(/\s+/g, ' ').trim();
+}
+// Сброс таймеров тишины и потолка — вызываем при новом слове и при выключении.
+function micTimersReset() {
+    clearTimeout(micSilenceTimer);
+    clearTimeout(micMaxTimer);
+}
+// Тишина: Босс замолчал — отправляем фразу и гасим микрофон, чтобы не висел.
+function micArmSilence() {
+    clearTimeout(micSilenceTimer);
+    micSilenceTimer = setTimeout(function () {
+        if (!isListening) return;
+        micFlush();
+        micUserStopped = true;
+        try { recognition.stop(); } catch (e) {}
+        micUI(false, '🎤 Тишина — микрофон выключен');
+    }, MIC_SILENCE_MS);
+}
 const SpeechRecognition = window.SpeechRecognition || window.webkitSpeechRecognition;
+// Определяем iPhone/iPad: там continuous не работает и всё равно рвётся после паузы.
+const IS_IOS = /iPad|iPhone|iPod/.test(navigator.userAgent) ||
+               (navigator.platform === 'MacIntel' && navigator.maxTouchPoints > 1);
+
+// Единая точка отрисовки кнопки микрофона — одинаково на всех браузерах.
+function micUI(on, text) {
+    const b = document.getElementById('micBtn');
+    if (b) {
+        b.style.background = on ? '#ff0055' : '#333';
+        b.style.boxShadow = on ? '0 0 10px #ff0055' : 'none';
+        b.textContent = on ? '🔴' : '🎤';
+    }
+    if (text) micToast(text);
+}
+
+// Тост под кнопкой: Босс сразу видит, что происходит с микрофоном.
+let _micToastEl = null;
+function micToast(msg) {
+    try {
+        if (!_micToastEl) {
+            _micToastEl = document.createElement('div');
+            _micToastEl.style.cssText = 'position:fixed;left:50%;transform:translateX(-50%);bottom:150px;' +
+                'max-width:88vw;padding:8px 12px;border-radius:10px;background:rgba(20,30,45,.94);' +
+                'color:#DCE6F2;font:600 11.5px/1.35 system-ui,sans-serif;z-index:100000;' +
+                'box-shadow:0 8px 24px rgba(0,0,0,.5);pointer-events:none;text-align:center';
+            document.body.appendChild(_micToastEl);
+        }
+        _micToastEl.textContent = msg;
+        _micToastEl.style.display = 'block';
+        clearTimeout(_micToastEl._t);
+        _micToastEl._t = setTimeout(function () { _micToastEl.style.display = 'none'; }, 3200);
+    } catch (e) {}
+}
+
+// РАЗРЕШЕНИЕ НА МИКРОФОН. На Android (в т.ч. Яндекс.Браузер) распознавание
+// стартует и ТУТ ЖЕ глохнет, если доступ ещё не выдан. Поэтому сначала явно
+// просим доступ через getUserMedia, отпускаем поток и только потом запускаем
+// распознавание — тогда onstart держится, а не гаснет мгновенно.
+// ВАЖНО: доступ спрашиваем ОДИН РАЗ за сессию. Повторный getUserMedia на
+// каждом старте заставлял телефон показывать запрос снова и снова.
+let micPermOK = false;      // доступ уже выдан — больше не дёргаем браузер
+let micPermAsked = false;   // getUserMedia уже вызывали (второй раз не просим)
+
+async function micPermState() {
+    try {
+        if (navigator.permissions && navigator.permissions.query) {
+            const st = await navigator.permissions.query({ name: 'microphone' });
+            return st.state;   // 'granted' | 'denied' | 'prompt'
+        }
+    } catch (e) {}
+    return 'unknown';
+}
+
+async function micEnsurePermission() {
+    if (micPermOK) return true;                       // уже разрешено — молча
+    const st = await micPermState();
+    if (st === 'granted') { micPermOK = true; return true; }
+    if (st === 'denied') return false;
+    // На iOS распознавание речи само спрашивает доступ. Если дёрнуть ещё и
+    // getUserMedia — выскочат ДВА запроса подряд. Поэтому там не трогаем.
+    if (IS_IOS) return true;
+    if (micPermAsked) return true;                    // второй раз не спрашиваем
+    if (!navigator.mediaDevices || !navigator.mediaDevices.getUserMedia) return true;
+    micPermAsked = true;
+    try {
+        const stream = await navigator.mediaDevices.getUserMedia({ audio: true });
+        stream.getTracks().forEach(function (t) { try { t.stop(); } catch (e) {} });
+        micPermOK = true;
+        return true;
+    } catch (e) {
+        return false;
+    }
+}
+
+// Из нескольких вариантов распознавания берём самый УВЕРЕННЫЙ, а не первый.
+// Chrome/Android часто кладёт верный вариант не на первое место — это заметно
+// повышает точность. Если движок не даёт confidence — остаётся первый вариант.
+function bestAlt(result) {
+    try {
+        let best = (result[0] && result[0].transcript) ? result[0].transcript : '';
+        let bestConf = (result[0] && typeof result[0].confidence === 'number') ? result[0].confidence : 0;
+        for (let i = 1; i < result.length; i++) {
+            const c = (typeof result[i].confidence === 'number') ? result[i].confidence : 0;
+            const t = (result[i] && result[i].transcript) ? result[i].transcript : '';
+            if (t && c > bestConf + 0.01) { bestConf = c; best = t; }
+        }
+        return best;
+    } catch (e) { return ''; }
+}
+
+// Отправка накопленной фразы ЦЕЛИКОМ — вызывается по паузе (micSendTimer).
+// ВАЖНО: после отправки поле НЕ перезаписывается поздними результатами движка —
+// раньше текст «возвращался» в строку ввода и уходил в чат вторым сообщением.
+function micFlush() {
+    clearTimeout(micSendTimer);
+    // Если движок так и не финалил фразу — берём промежуточный текст (micLive).
+    // Без этого при обрыве сессии не отправлялось ВООБЩЕ ничего.
+    let phrase = micPhrase || micLive;
+    if (!phrase) return;
+    const clean = phrase.replace(/[^а-яёa-z0-9]/gi, '');
+    if (clean.length < 2) { micUI(true, '🎤 Не разобрал — повтори'); return; }
+    const sent = phrase;
+    // ЗАЩИТА ОТ ПОВТОРОВ: сравниваем БЕЗ регистра, пробелов и знаков — движок
+    // часто отдаёт ту же фразу с другой пунктуацией, и проверка «в лоб» не ловила.
+    const norm = function (s) { return String(s || '').toLowerCase().replace(/[^а-яёa-z0-9]/gi, ''); };
+    if (norm(sent) && norm(sent) === norm(micLastSent) && Date.now() - micLastSentAt < 8000) {
+        micPhrase = ''; micLive = '';
+        micConsumed = micLastCount;
+        micLockUntil = Date.now() + 1200;
+        return;
+    }
+    micLastSent = sent; micLastSentAt = Date.now();
+    micPhrase = '';                       // фраза ушла — начинаем следующую
+    micLive = '';
+    micConsumed = micLastCount;           // уже отданные результаты больше не читаем
+    micLockUntil = Date.now() + 1200;     // поздние «хвосты» движка игнорируем
+    const ci = document.getElementById('chatInput');
+    const full = (micBase ? micBase + ' ' : '') + sent;
+    if (ci) ci.value = full;
+    // Ответ ещё идёт — не обрываем его: текст остаётся в поле, Босс отправит кнопкой ➤.
+    if (typeof isGenerating !== 'undefined' && isGenerating) {
+        micBase = full;
+        micUI(true, '🎤 Ответ ещё идёт — текст в поле, отправь кнопкой ➤');
+        return;
+    }
+    micBase = '';
+    if (typeof handleSendClick === 'function') handleSendClick();   // поле очистит сам
+}
+
 if (SpeechRecognition) {
-    recognition = new SpeechRecognition(); recognition.lang = 'ru-RU'; recognition.continuous = false; recognition.interimResults = false;
-    recognition.onstart = function() { isListening = true; const b = document.getElementById('micBtn'); if (b) { b.style.background = '#ff0055'; b.style.boxShadow = '0 0 10px #ff0055'; } };
-    recognition.onresult = function(event) {
+    recognition = new SpeechRecognition();
+    recognition.lang = 'ru-RU';
+    // На iOS continuous игнорируется и всё равно рвётся после паузы,
+    // поэтому там ставим false и полагаемся на авто-перезапуск.
+    recognition.continuous = !IS_IOS;
+    recognition.interimResults = true;   // текст появляется по мере речи
+    recognition.maxAlternatives = 5;     // 5 вариантов — берём самый уверенный
+
+    recognition.onstart = function () {
+        isListening = true;
+        micPermOK = true;   // распознавание стартовало — доступ точно есть
+        micConsumed = 0;    // новая сессия — читаем результаты с нуля
+        micLastCount = 0;
+        micLive = '';
+        micTimersReset();   // снимаем старые таймеры ПЕРЕД тем, как ставить новые
+        // ТИШИНА: если Босс молчит 4 сек — гасим микрофон сами.
+        micArmSilence();
+        // ЖЁСТКИЙ ПОТОЛОК 12 сек: даже если Босс говорит без остановки — сессия
+        // обрывается сама и всё сказанное уходит в чат. Дольше микрофон не висит.
+        micMaxTimer = setTimeout(function () {
+            if (!isListening) return;
+            micFlush();
+            micUserStopped = true;
+            try { recognition.stop(); } catch (e) {}
+            micUI(false, '🎤 30 сек — отправляю, что сказал');
+        }, MIC_MAX_MS);
+        micUI(true, '🎤 Слушаю…');
+    };
+
+    recognition.onresult = function (event) {
         const chatInput = document.getElementById('chatInput');
-        if (chatInput) {
-            chatInput.value += (chatInput.value ? ' ' : '') + event.results[0][0].transcript;
-            setTimeout(() => { if (typeof handleSendClick === 'function') handleSendClick(); }, 100);
+        if (!chatInput) return;
+        micLastCount = event.results.length;
+        // Поздний «хвост» уже отправленной фразы — не читаем его вовсе.
+        // КРИТИЧНО: при блокировке ВСЁ РАВНО сдвигаем micConsumed. Раньше здесь
+        // стоял просто return — результаты, пришедшие во время блокировки, после
+        // её снятия читались ЗАНОВО и та же фраза уходила в чат вторым сообщением.
+        // Это и был «присылает одно и то же».
+        if (Date.now() < micLockUntil) {
+            micConsumed = event.results.length;
+            micPhrase = '';
+            micLive = '';
+            return;
+        }
+        // Читаем ТОЛЬКО новые результаты (micConsumed). На Android сессия одна и
+        // длинная: старые результаты приходят в каждом событии снова — отсюда дубли.
+        let finalText = '', interimText = '';
+        for (let i = micConsumed; i < event.results.length; i++) {
+            const r = event.results[i];
+            const t = bestAlt(r);
+            if (r.isFinal) finalText += t; else interimText += t;
+        }
+        finalText = finalText.trim();
+        interimText = interimText.trim();
+
+        // Склейка внутри ТЕКУЩЕЙ фразы БЕЗ дублей: если движок повторил весь
+        // текст — берём новую версию; если фрагмент уже есть — не добавляем.
+        if (finalText) {
+            if (micPhrase && finalText.indexOf(micPhrase) === 0) micPhrase = finalText;
+            else if (micPhrase && micPhrase.indexOf(finalText) === 0) { /* уже есть — пропускаем */ }
+            else micPhrase = micPhrase ? micPhrase + ' ' + finalText : finalText;
+        }
+
+        // Поле собирается ЗАМЕНОЙ, а не приклеиванием — главный фикс дублей.
+        const parts = [];
+        if (micBase) parts.push(micBase);
+        if (micPhrase) parts.push(micPhrase);
+        if (interimText) parts.push(interimText);
+        chatInput.value = parts.join(' ');
+
+        micLive = interimText;   // запомним «сырое» — пригодится, если финала не будет
+
+        // КОМАНДА ГОЛОСОМ: «стоп» / «хватит» / «отмена» — гасим микрофон СРАЗУ,
+        // и в чат это слово не уходит. Проверяем ДО отправки.
+        if (micIsStop(micPhrase) || micIsStop(interimText)) {
+            // Если кроме «стоп» в фразе было ЧТО-ТО ЕЩЁ («включи свет стоп») —
+            // эту часть НЕ выбрасываем, а отправляем, и только потом гасим микрофон.
+            const rest = micStripStop(micPhrase || interimText);
+            micPhrase = ''; micLive = '';
+            micTimersReset(); clearTimeout(micSendTimer);
+            micConsumed = micLastCount;
+            micLockUntil = Date.now() + 1500;
+            micUserStopped = true;
+            try { recognition.stop(); } catch (e) {}
+            if (rest && rest.replace(/[^а-яёa-z0-9]/gi, '').length >= 2) {
+                micPhrase = rest;
+                micFlush();
+                micUI(false, '🎤 Стоп — микрофон выключен, остальное отправил');
+            } else {
+                chatInput.value = micBase || '';
+                micUI(false, '🎤 Стоп — микрофон выключен');
+            }
+            return;
+        }
+
+        // Пауза перед отправкой: сбрасываем на ЛЮБОМ новом результате — и на
+        // промежуточном, и на финальном. Раньше сбрасывалось только на финальном,
+        // поэтому улетало одно первое слово, пока Босс продолжал говорить.
+        if (micPhrase) {
+            clearTimeout(micSendTimer);
+            micSendTimer = setTimeout(micFlush, MIC_SEND_DELAY);
+            micArmSilence();   // тишина 4 сек — микрофон выключится сам
+            micUI(true, '🎤 Понял — отправлю через секунду…');
         }
     };
-    recognition.onerror = function() { const b = document.getElementById('micBtn'); if (b) { b.style.background = '#333'; b.style.boxShadow = 'none'; } };
-    recognition.onend = function() { isListening = false; const b = document.getElementById('micBtn'); if (b) { b.style.background = '#333'; b.style.boxShadow = 'none'; } };
+
+    recognition.onerror = function (event) {
+        const code = (event && event.error) ? event.error : 'unknown';
+        if (code === 'no-speech') { micUI(true, '🎤 Не слышу — говори громче'); return; }
+        if (code === 'aborted') return;
+        isListening = false;
+        micUserStopped = true;
+        let msg = '🎤 Микрофон: ' + code;
+        if (code === 'not-allowed' || code === 'service-not-allowed') {
+            msg = '🎤 Нет доступа к микрофону — разреши его в настройках браузера';
+            micPermOK = false; micPermAsked = false;   // дадим шанс запросить заново
+        }
+        else if (code === 'audio-capture') msg = '🎤 Микрофон занят или недоступен';
+        else if (code === 'network') msg = '🎤 Распознаванию нужен интернет';
+        micUI(false, msg);
+    };
+
+    recognition.onend = function () {
+        // АВТО-ПЕРЕЗАПУСК: если Босс не останавливал вручную и лимит не превышен —
+        // продолжаем слушать. Так микрофон не «выключается сразу» на Android.
+        if (!micUserStopped && micRestarts < 8) {
+            micRestarts++;
+            // micPhrase уже содержит всё сказанное — новая сессия продолжит фразу,
+            // а не начнёт заново. Поэтому базу и счётчики НЕ сбрасываем.
+            setTimeout(function () {
+                if (micUserStopped) return;
+                try { recognition.start(); }
+                catch (e) { isListening = false; micUI(false, '🎤 Не удалось запустить микрофон'); }
+            }, 250);
+            return;
+        }
+        micTimersReset();
+        isListening = false;
+        micUI(false, null);
+    };
 }
-function toggleVoiceInput() { if (!recognition) return alert('Нет поддержки микрофона'); if (isListening) recognition.stop(); else try { recognition.start(); } catch (e) {} }
+
+async function toggleVoiceInput() {
+    if (!recognition) {
+        micToast('🎤 Браузер не поддерживает распознавание речи. Открой в Chrome.');
+        return;
+    }
+    if (isListening) {
+        micUserStopped = true;
+        micTimersReset();
+        // Босс выключил микрофон вручную — не теряем уже сказанное, отправляем сразу.
+        if (micPhrase || micLive) micFlush();
+        try { recognition.stop(); } catch (e) {}
+        micUI(false, '🎤 Микрофон выключен');
+        return;
+    }
+    micUserStopped = false;
+    micRestarts = 0;
+    clearTimeout(micSendTimer);
+    // Сброс накопленного: поле запоминаем как базу, текст сессии — с чистого листа.
+    const _ci = document.getElementById('chatInput');
+    micBase = _ci ? String(_ci.value || '').trim() : '';
+    micPhrase = ''; micLive = ''; micConsumed = 0; micLastCount = 0; micLockUntil = 0;
+    micTimersReset();
+    micUI(true, '🎤 Запрашиваю доступ…');
+    const ok = await micEnsurePermission();
+    if (!ok) { micUserStopped = true; micUI(false, '🎤 Нет доступа к микрофону — разреши его в настройках'); return; }
+    try { recognition.start(); }
+    catch (e) { micUserStopped = true; micUI(false, '🎤 Не удалось запустить микрофон'); }
+}
 
 /* ================= ЛАБОРАТОРИЯ ГОЛОСОВ ================= */
 // НЕЙРО-ГОЛОСА EDGE-TTS (бесплатные, от Microsoft). Синтез на сервере, ключ не нужен.
@@ -167,6 +548,48 @@ function ttsToast(msg) {
         _ttsToastEl._t = setTimeout(function () { _ttsToastEl.style.display = 'none'; }, 4500);
     } catch (e) {}
 }
+// ЗЕЛЁНЫЙ тост: озвучка РЕАЛЬНО зазвучала. Раньше при успехе не было никакой
+// обратной связи — Босс не понимал, сработало или нет.
+let _ttsOkToastEl = null;
+function ttsToastOk(msg) {
+    try {
+        if (!_ttsOkToastEl) {
+            _ttsOkToastEl = document.createElement('div');
+            _ttsOkToastEl.style.cssText = 'position:fixed;left:50%;transform:translateX(-50%);bottom:120px;' +
+                'max-width:88vw;padding:9px 13px;border-radius:12px;background:rgba(20,120,70,.94);' +
+                'color:#fff;font:600 11.5px/1.35 system-ui,sans-serif;z-index:100000;' +
+                'box-shadow:0 8px 24px rgba(0,0,0,.5);pointer-events:none;text-align:center';
+            document.body.appendChild(_ttsOkToastEl);
+        }
+        _ttsOkToastEl.textContent = msg;
+        _ttsOkToastEl.style.display = 'block';
+        clearTimeout(_ttsOkToastEl._t);
+        _ttsOkToastEl._t = setTimeout(function () { _ttsOkToastEl.style.display = 'none'; }, 2600);
+    } catch (e) {}
+}
+// МИНИ-ПЛЕЕР «тапни ▶»: спасает озвучку, когда браузер блокирует автозапуск
+// (политика Android/iOS — звук только НЕПОСРЕДСТВЕННО по тапу).
+let _tapPlayerEl = null;
+function showTapPlayer(url) {
+    try {
+        if (_tapPlayerEl) { try { _tapPlayerEl.remove(); } catch (e0) {} _tapPlayerEl = null; }
+        const box = document.createElement('div');
+        box.style.cssText = 'position:fixed;left:50%;transform:translateX(-50%);bottom:64px;z-index:100001;' +
+            'display:flex;align-items:center;gap:8px;max-width:92vw;padding:8px 10px;border-radius:12px;' +
+            'background:rgba(20,30,45,.96);border:1px solid rgba(0,229,255,.5);box-shadow:0 8px 24px rgba(0,0,0,.55)';
+        const a = document.createElement('audio');
+        a.src = url; a.controls = true; a.autoplay = true;
+        a.style.cssText = 'height:34px;max-width:60vw';
+        const x = document.createElement('button');
+        x.textContent = '✖';
+        x.style.cssText = 'background:transparent;border:none;color:#ff6688;font-size:15px;cursor:pointer';
+        x.onclick = function () { try { box.remove(); } catch (e1) {} _tapPlayerEl = null; };
+        box.appendChild(a); box.appendChild(x);
+        document.body.appendChild(box);
+        _tapPlayerEl = box;
+        setTimeout(function () { if (_tapPlayerEl === box) { try { box.remove(); } catch (e2) {} _tapPlayerEl = null; } }, 30000);
+    } catch (e) {}
+}
 
 // Ключ Яндекс Облака (SpeechKit). Хранится ТОЛЬКО в браузере (localStorage),
 // в репозиторий не попадает и на сервер не пишется.
@@ -224,11 +647,17 @@ async function vlabCheckServer() {
         }
     }
 
-    // 2) проверка доступности сервера — отвечает ли он вообще
+    // 2) проверка доступности сервера — GET больше НЕ отдаёт 405:
+    //    main.ts отвечает на него коротким JSON «сервер жив, озвучка на месте».
     try {
         const t1 = Date.now();
-        await fetch(TTS_PROXY, { method: 'GET', mode: 'no-cors', cache: 'no-store' });
-        lines.push('Доступность: сервер ОТВЕЧАЕТ ✅ (' + (Date.now() - t1) + ' мс)');
+        const hres = await fetch(TTS_HOST + '/tts', { method: 'GET', cache: 'no-store' });
+        const hct = hres.headers.get('Content-Type') || '';
+        let htxt = '';
+        try {
+            htxt = hct.indexOf('json') > -1 ? JSON.stringify(await hres.json()).slice(0, 160) : (await hres.text()).slice(0, 160);
+        } catch (e) {}
+        lines.push('Доступность: сервер ОТВЕЧАЕТ ✅ HTTP ' + hres.status + ' · ' + (Date.now() - t1) + ' мс · ' + htxt);
     } catch (e) {
         lines.push('Доступность: сервер НЕ отвечает ❌ → Штаб не запущен или нет связи');
     }

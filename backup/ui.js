@@ -170,7 +170,9 @@ function openAIModelPanel() {
     if (gInfo) box.appendChild(modelRow(gInfo));
     else hint('Канал GigaChat не загружен.');
 
-    hint('Бесплатных моделей в Штабе нет — только Архитектор и GigaChat.');
+    /* ❗ КАНАЛ ERNIE УБРАН (приказ Босса): бесплатные модели через шлюз Zveno
+       больше не используются. В Штабе строго ДВА канала. */
+    hint('Два канала: 🅰️ Архитектор и 🟣 GigaChat.');
 
     const close = document.createElement('button');
     close.textContent = 'ЗАКРЫТЬ';
@@ -599,7 +601,7 @@ function openVersionPanel() {
     ov.id = 'versionPanel';
     ov.style.cssText = 'position:fixed;inset:0;z-index:99999;background:rgba(0,0,0,.72);display:flex;align-items:center;justify-content:center;padding:16px;font-family:inherit;';
     const box = document.createElement('div');
-    box.style.cssText = 'width:100%;max-width:340px;background:#101418;border:1px solid #2a333d;border-radius:14px;padding:18px;color:#e6edf3;box-shadow:0 12px 40px rgba(0,0,0,.6);';
+    box.style.cssText = 'width:100%;max-width:340px;background:#101418;border:1px solid #2a333d;border-radius:14px;padding:18px;color:#e6edf3;box-shadow:0 12px 40px rgba(0,0,0,.6);max-height:85vh;overflow-y:auto;';
 
     const title = document.createElement('div');
     title.textContent = '📦 ПРАВКИ: ШТАБ';
@@ -639,7 +641,11 @@ function openVersionPanel() {
             h.textContent = '📝 ЧТО СЧИТАЛОСЬ ПРАВКОЙ';
             h.style.cssText = 'font-size:11px;font-weight:700;letter-spacing:.6px;color:#8b98a5;margin:12px 0 6px;';
             box.appendChild(h);
-            d.log.slice().reverse().forEach(it => {
+            /* --- ЖУРНАЛ: СНАЧАЛА ТОЛЬКО ПОСЛЕДНЯЯ ПРАВКА ---
+               Босс: список длинный и не проматывался. Теперь наверху видна
+               ТОЛЬКО последняя правка (самая свежая), остальные спрятаны
+               под кнопкой «Показать все правки». Сама панель прокручивается. */
+            const makeLogRow = (it) => {
                 const row = document.createElement('div');
                 row.style.cssText = 'display:flex;gap:8px;padding:7px 0;border-bottom:1px solid #1d242c;font-size:12px;line-height:1.35;';
                 const n = document.createElement('span');
@@ -649,8 +655,26 @@ function openVersionPanel() {
                 t.textContent = it.text || '';
                 t.style.color = '#c9d6e2';
                 row.appendChild(n); row.appendChild(t);
-                box.appendChild(row);
-            });
+                return row;
+            };
+            const logList = d.log.slice().reverse();
+            box.appendChild(makeLogRow(logList[0]));   // последняя правка — всегда на виду
+            if (logList.length > 1) {
+                const rest = document.createElement('div');
+                rest.style.cssText = 'display:none;';
+                logList.slice(1).forEach(it => rest.appendChild(makeLogRow(it)));
+                box.appendChild(rest);
+                const more = document.createElement('button');
+                const moreLabel = '▾ Показать все правки (' + (logList.length - 1) + ')';
+                more.textContent = moreLabel;
+                more.style.cssText = 'width:100%;padding:8px;margin-top:8px;border:1px solid #2a333d;border-radius:8px;background:transparent;color:#8b98a5;font-size:12px;cursor:pointer;';
+                more.onclick = () => {
+                    const open = rest.style.display !== 'none';
+                    rest.style.display = open ? 'none' : 'block';
+                    more.textContent = open ? moreLabel : '▴ Свернуть список';
+                };
+                box.appendChild(more);
+            }
         }
         if (d.note) {
             const n = document.createElement('div');
@@ -676,3 +700,11 @@ function openVersionPanel() {
     ov.addEventListener('click', e => { if (e.target === ov) ov.remove(); });
     document.body.appendChild(ov);
 }
+
+/* =========================================
+   КНОПКА «ПРАВИЛА» (КРУТИЛКИ БОССА) УБРАНА — ПРИКАЗ БОССА
+   Вместе с кнопкой удалён весь блок: список правил (BOSS_RULES),
+   наборы «МАКС / ОБЫЧНО / БЫСТРО», чтение и запись значений,
+   текст правил для вставки в чат и сама панель openBossRulesPanel.
+   Ничего из этого в Штабе больше нет.
+   ========================================= */

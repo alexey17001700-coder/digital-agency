@@ -6,8 +6,30 @@
     <title>Цифровое Агентство</title>
 
     <script src="https://cdn.tailwindcss.com"></script>
-    <script src="https://cdn.jsdelivr.net/npm/marked/marked.min.js"></script>
+    <!-- marked + DOMPurify: рендер Markdown и кликабельные ссылки в чате.
+         Без них marked.parse падает → chat.js выводит текст через innerText,
+         и ссылки остаются некликабельными. Грузим ДО safe.js и chat.js. -->
+    <script src="https://cdn.jsdelivr.net/npm/marked@12.0.2/marked.min.js"></script>
     <script src="https://cdn.jsdelivr.net/npm/dompurify@3.0.9/dist/purify.min.js"></script>
+    <script>
+        // СТРАХОВКА: если CDN marked недоступен, chat.js уходит в innerText
+        // и ссылки становятся некликабельными. Даём минимальный рендер Markdown,
+        // чтобы ссылки (markdown и голые URL) всегда были кликабельными.
+        if (!window.marked) {
+            window.marked = {
+                parse: function (src) {
+                    var out = String(src == null ? '' : src)
+                        .replace(/&/g, '&amp;').replace(/</g, '&lt;').replace(/>/g, '&gt;');
+                    out = out.replace(/\[([^\]]+)\]\((https?:\/\/[^\s)]+)\)/g,
+                        '<a href="$2" target="_blank" rel="noopener">$1</a>');
+                    out = out.replace(/(^|[\s(])(https?:\/\/[^\s<)]+)/g,
+                        '$1<a href="$2" target="_blank" rel="noopener">$2</a>');
+                    return out.replace(/\n/g, '<br>');
+                }
+            };
+            console.warn('[app.html] marked с CDN не загрузился — включён резервный рендер ссылок.');
+        }
+    </script>
     <link rel="stylesheet" id="main-css">
     <style>
     /* РЕЖИМ «ЧАТ ОТДЕЛЬНО» (app.html?chatonly=1)
@@ -27,6 +49,65 @@
     .mode-switch:not(.expanded) .mode-extra .mode-btn.mode-on { display: inline-block; }
     .mode-switch .gear-btn { border: 1px solid #00e5ff; color: #00e5ff; background: #141414; }
     .mode-switch .gear-btn.active { background: #00e5ff; color: #000; }
+
+    /* --- ПЛАВАЮЩЕЕ ОКНО nexus_chat ---
+       Открывается кнопкой 💬 nexus_chat. Таскается за шапку,
+       растягивается за правый нижний угол. */
+    #nexus-chat-float {
+      position: fixed; top: 70px; right: 16px;
+      width: min(420px, 92vw); height: min(560px, 76vh);
+      min-width: 260px; min-height: 240px;
+      max-width: 96vw; max-height: 90vh;
+      background: #0d0d0d; border: 1px solid #00e5ff; border-radius: 12px;
+      box-shadow: 0 12px 48px rgba(0,229,255,.35);
+      z-index: 99998; display: flex; flex-direction: column; overflow: hidden;
+    }
+    #nexus-chat-float .nc-head {
+      display: flex; align-items: center; justify-content: space-between;
+      padding: 6px 10px; cursor: move; user-select: none;
+      background: linear-gradient(90deg,#00222b,#001016);
+      border-bottom: 1px solid #00e5ff; color: #00e5ff;
+      font: 600 13px monospace;
+    }
+    #nexus-chat-float .nc-head button {
+      background: #141414; color: #00e5ff; border: 1px solid #00e5ff;
+      border-radius: 6px; cursor: pointer; font-size: 13px; line-height: 1;
+      padding: 3px 7px; margin-left: 6px;
+    }
+    #nexus-chat-float .nc-head button:hover { background: #00e5ff; color: #000; }
+    #nexus-chat-float iframe { flex: 1 1 auto; width: 100%; border: 0; background: #000; }
+    #nexus-chat-float .nc-resize {
+      position: absolute; right: 0; bottom: 0; width: 18px; height: 18px;
+      cursor: nwse-resize;
+      background: linear-gradient(135deg, transparent 50%, #00e5ff 50%);
+      opacity: .7;
+    }
+    /* Пульсация кнопки при новом сообщении */
+    @keyframes nc-pulse {
+      0%,100% { box-shadow: 0 0 0 0 rgba(0,229,255,.7); border-color:#00e5ff; }
+      50% { box-shadow: 0 0 12px 3px rgba(0,229,255,.9); border-color:#7df9ff; }
+    }
+    .status-item.nc-alert { animation: nc-pulse 1s infinite; background:#00323d !important; }
+    .status-item .nc-badge {
+      display: inline-block; margin-left: 4px; min-width: 16px; padding: 0 4px;
+      background: #ff0055; color: #fff; border-radius: 9px;
+      font: 700 10px monospace; line-height: 16px; text-align: center;
+    }
+    /* Всплывашка о новом сообщении */
+    #nc-toast {
+      position: fixed; top: 12px; right: 12px; z-index: 100000;
+      max-width: 300px; background: #00242e; color: #dff;
+      border: 1px solid #00e5ff; border-radius: 10px; padding: 10px 14px;
+      font: 12px/1.4 monospace; box-shadow: 0 6px 24px rgba(0,229,255,.35);
+      opacity: 0; transform: translateY(-8px); transition: opacity .25s, transform .25s;
+      pointer-events: none; word-break: break-word;
+    }
+    #nc-toast.on { opacity: 1; transform: translateY(0); }
+
+    /* СТРАХОВКА (приказ Босса): кнопки «⚡ Дуэт» в Штабе быть не должно.
+       CSS грузится с меткой времени (?v=timestamp), поэтому правило
+       срабатывает даже если старый chat.js придёт из кэша браузера. */
+    #btnDuet { display: none !important; }
     </style>
     <script>
         const timestamp = new Date().getTime();
@@ -67,6 +148,146 @@
             if (!w) showBootError('Браузер заблокировал новое окно. Разреши всплывающие окна для Штаба.');
         };
 
+        // Кнопка «nexus_chat» в верхней панели: открывает ПЛАВАЮЩЕЕ окно
+        // с чатом nexus_chat прямо в Штабе. Окно таскается за шапку,
+        // растягивается за угол. При новом сообщении кнопка пульсирует
+        // и показывает счётчик непрочитанных (nexus_chat шлёт postMessage).
+        const NEXUS_CHAT_URL = 'https://alexey17001700-coder.github.io/nexus_chat/';
+        window.openNexusChat = function () {
+            const existing = document.getElementById('nexus-chat-float');
+            if (existing) { existing.remove(); return; }   // повторный клик — закрыть
+
+            const win = document.createElement('div');
+            win.id = 'nexus-chat-float';
+            win.innerHTML =
+                '<div class="nc-head" id="nc-head">' +
+                    '<span>💬 nexus_chat</span>' +
+                    '<span>' +
+                        '<button id="nc-reload" title="Обновить">⟳</button>' +
+                        '<button id="nc-close" title="Закрыть">✕</button>' +
+                    '</span>' +
+                '</div>' +
+                '<iframe id="nc-frame" src="' + NEXUS_CHAT_URL + '" allow="microphone; clipboard-write; autoplay"></iframe>' +
+                '<div class="nc-resize" id="nc-resize" title="Потяни, чтобы изменить размер"></div>';
+            document.body.appendChild(win);
+
+            const ncClose = document.getElementById('nc-close');
+            const ncReload = document.getElementById('nc-reload');
+            ['mousedown', 'touchstart', 'pointerdown'].forEach(ev => {
+                ncClose.addEventListener(ev, e => e.stopPropagation());
+                ncReload.addEventListener(ev, e => e.stopPropagation());
+            });
+            ncClose.addEventListener('click', e => { e.stopPropagation(); win.remove(); });
+            ncReload.addEventListener('click', e => {
+                e.stopPropagation();
+                const f = document.getElementById('nc-frame');
+                if (f) f.src = NEXUS_CHAT_URL;
+            });
+
+            makeNexusDraggable(win, document.getElementById('nc-head'));
+            makeNexusResizable(win, document.getElementById('nc-resize'));
+
+            // Открыли окно — сбрасываем счётчик непрочитанных
+            nexusUnread = 0;
+            updateNexusBadge();
+        };
+
+        // --- перетаскивание окна за шапку ---
+        function makeNexusDraggable(el, handle) {
+            let sx, sy, ox, oy, drag = false;
+            const pt = e => e.touches ? e.touches[0] : e;
+            const down = e => {
+                // не начинаем перетаскивание, если нажали на кнопку в шапке
+                if (e.target && e.target.closest && e.target.closest('button')) return;
+                drag = true;
+                const p = pt(e);
+                sx = p.clientX; sy = p.clientY;
+                const r = el.getBoundingClientRect();
+                ox = r.left; oy = r.top;
+                el.style.right = 'auto'; el.style.bottom = 'auto';
+                el.style.left = ox + 'px'; el.style.top = oy + 'px';
+                e.preventDefault();
+            };
+            const move = e => {
+                if (!drag) return;
+                const p = pt(e);
+                const maxL = Math.max(0, window.innerWidth - el.offsetWidth);
+                const maxT = Math.max(0, window.innerHeight - el.offsetHeight);
+                el.style.left = Math.max(0, Math.min(maxL, ox + p.clientX - sx)) + 'px';
+                el.style.top = Math.max(0, Math.min(maxT, oy + p.clientY - sy)) + 'px';
+            };
+            const up = () => { drag = false; };
+            handle.addEventListener('mousedown', down);
+            handle.addEventListener('touchstart', down, { passive: false });
+            document.addEventListener('mousemove', move);
+            document.addEventListener('touchmove', move, { passive: false });
+            document.addEventListener('mouseup', up);
+            document.addEventListener('touchend', up);
+        }
+
+        // --- растягивание окна за правый нижний угол ---
+        function makeNexusResizable(el, handle) {
+            let sx, sy, sw, sh, rz = false;
+            const pt = e => e.touches ? e.touches[0] : e;
+            const down = e => {
+                rz = true;
+                const p = pt(e);
+                sx = p.clientX; sy = p.clientY;
+                const r = el.getBoundingClientRect();
+                sw = r.width; sh = r.height;
+                e.preventDefault(); e.stopPropagation();
+            };
+            const move = e => {
+                if (!rz) return;
+                const p = pt(e);
+                el.style.width = Math.max(260, Math.min(window.innerWidth - 8, sw + p.clientX - sx)) + 'px';
+                el.style.height = Math.max(240, Math.min(window.innerHeight - 8, sh + p.clientY - sy)) + 'px';
+            };
+            const up = () => { rz = false; };
+            handle.addEventListener('mousedown', down);
+            handle.addEventListener('touchstart', down, { passive: false });
+            document.addEventListener('mousemove', move);
+            document.addEventListener('touchmove', move, { passive: false });
+            document.addEventListener('mouseup', up);
+            document.addEventListener('touchend', up);
+        }
+
+        // --- счётчик непрочитанных + пульсация кнопки ---
+        let nexusUnread = 0;
+        function updateNexusBadge() {
+            const btn = document.getElementById('btn-nexus-chat');
+            if (!btn) return;
+            let badge = btn.querySelector('.nc-badge');
+            if (nexusUnread > 0) {
+                if (!badge) { badge = document.createElement('span'); badge.className = 'nc-badge'; btn.appendChild(badge); }
+                badge.textContent = nexusUnread > 99 ? '99+' : nexusUnread;
+                btn.classList.add('nc-alert');
+            } else {
+                if (badge) badge.remove();
+                btn.classList.remove('nc-alert');
+            }
+        }
+        // Всплывашка-уведомление о новом сообщении
+        let ncToastTimer = null;
+        function showNexusToast(nick, text) {
+            let t = document.getElementById('nc-toast');
+            if (!t) { t = document.createElement('div'); t.id = 'nc-toast'; document.body.appendChild(t); }
+            t.textContent = '💬 ' + (nick || 'кто-то') + ': ' + (text || 'сообщение');
+            t.classList.add('on');
+            clearTimeout(ncToastTimer);
+            ncToastTimer = setTimeout(() => t.classList.remove('on'), 5000);
+        }
+        // nexus_chat шлёт сюда весть о новом сообщении
+        window.addEventListener('message', function (e) {
+            const d = e.data;
+            if (!d || d.type !== 'nexus_chat_message') return;
+            if (d.self) return; // свои сообщения не считаем
+            showNexusToast(d.nick, d.text); // всплывашка видна всегда
+            if (document.getElementById('nexus-chat-float')) return; // окно открыто — счётчик не нужен
+            nexusUnread++;
+            updateNexusBadge();
+        });
+
         // Кнопка «Голоса» в панели: если voice.js ещё не загрузился —
         // не молчим, а честно сообщаем. Как только voice.js выполнится,
         // он переопределит openVoiceLab на настоящую лабораторию.
@@ -80,6 +301,13 @@
             box.textContent = '⚠️ ' + msg;
             document.body.appendChild(box);
         }
+
+        // Кнопка «🎬 Инструкция»: просит оболочку (index.html) показать
+        // видео-превью «Что умеет Штаб» заново. Само превью живёт в оболочке,
+        // поэтому кадр лишь посылает ей сигнал.
+        window.replayShtabPreview = function () {
+            try { parent.postMessage({ type: 'shtab-replay-preview' }, '*'); } catch (e) {}
+        };
 
         window.addEventListener('DOMContentLoaded', async () => {
             // РЕЖИМ «ЧАТ ОТДЕЛЬНО»: app.html?chatonly=1 — прячем агентов и панели,
@@ -105,6 +333,29 @@
                 showBootError('Не загрузилось ядро (chat.js/ui.js). Проверь связь и обнови страницу.');
             }
             if (failed.length) showBootError('Не загрузились файлы: ' + failed.join(', '));
+
+            // СТРАХОВКА (приказ Босса): кнопка «⚡ Дуэт» удалена из Штаба.
+            // Если старая версия chat.js придёт из кэша браузера и снова её
+            // создаст — убираем и следим, чтобы не вернулась.
+            (function killDuetButton() {
+                const kill = () => {
+                    // 1) по id — так кнопку создаёт chat.js
+                    const d = document.getElementById('btnDuet');
+                    if (d && d.parentNode) d.parentNode.removeChild(d);
+                    // 2) по тексту — страховка, если id когда-то переименуют
+                    document.querySelectorAll('button').forEach(b => {
+                        const t = b.textContent || '';
+                        if (/Дуэт/i.test(t) && b.parentNode) b.parentNode.removeChild(b);
+                    });
+                };
+                kill();
+                // Следим за ВСЕЙ страницей: кнопка может появиться где угодно,
+                // а не только в панели режимов.
+                try { new MutationObserver(kill).observe(document.body, { childList: true, subtree: true }); } catch (e) {}
+                // Добиваем, если старый chat.js вставит её позже загрузки.
+                let n = 0;
+                const iv = setInterval(() => { kill(); if (++n > 30) clearInterval(iv); }, 1000);
+            })();
 
             // Плашка версии и счётчика правок ШТАБА (shtab_version.json).
             if (typeof loadVersionCounter === 'function') loadVersionCounter();
@@ -191,6 +442,7 @@
                 <div class="status-item" id="status-alarm" title="Тревога"><span class="dot"></span> <span class="text">ALARM</span></div>
                 <div class="status-item" id="status-zveno" style="cursor:pointer; border-color:#00e5ff;" title="Баланс ZvenoAI"><span class="text" id="zveno-balance-text">ZVENO --</span></div>
                 <div class="status-item" id="status-version" style="cursor:pointer; border-color:#ffd700;" onclick="openVersionPanel()" title="Версия приложения и счётчик правок до обновления"><span class="text" id="version-text">v--</span></div>
+                <div class="status-item" id="btn-nexus-chat" style="cursor:pointer; border-color:#00e5ff;" onclick="openNexusChat()" title="Открыть чат nexus_chat"><span class="text">💬 nexus_chat</span></div>
                 <div class="status-item" id="btn-tester" style="cursor:pointer; border-color:#ffd700;" onclick="toggleTester()">📡 ТЕСТ</div>
             </div>
         </div>
@@ -217,6 +469,21 @@
             <button class="mode-btn" id="btnGigaChat" onclick="toggleGigaChat()" title="GigaChat (Сбер). Тап — включить/выключить отдельно от остальных моделей." style="border-color:#7B61FF; color:#7B61FF;">🟣 GigaChat</button>
             <button class="mode-btn" onclick="openApiSettings()">🔑 API Ключи</button>
             <button class="mode-btn" id="btnRecovery" onclick="openRecoveryGuide()" title="Пошаговая инструкция по восстановлению сервера" style="border-color:#00e5ff; color:#00e5ff;">🚑 Ремонт сервера</button>
+            <button class="mode-btn" id="btnPreview" onclick="replayShtabPreview()" title="Показать видео-инструкцию «Что умеет Штаб» заново" style="border-color:#00e5ff; color:#00e5ff;">🎬 Инструкция</button>
+            <button class="mode-btn" id="btnHackTerm" onclick="HackTerminal.toggle()" title="Терминал взлома (симуляция)" style="border-color:#00ff00; color:#00ff00;">🖥️ Терминал</button>
+            <button class="mode-btn" id="btnHackMode" onclick="HackTerminal.setHackerMode(!HackTerminal.isActive())" title="Режим Хакера: ИИ играет за взломщика (симуляция)" style="border-color:#00ff00; color:#00ff00;">🕶️ Режим Хакера</button>
+            </div>
+        </div>
+
+        <!-- 🎮 ТЕРМИНАЛ ВЗЛОМА (симуляция, приказ Босса) -->
+        <div id="hack-terminal" class="hack-terminal" aria-hidden="true">
+            <div class="ht-status" id="htStatus">
+                <span class="ht-status-text" id="htStatusText">[ TARGET: --- | ALERT LEVEL: 0% | STATUS: SECURE ]</span>
+                <button class="ht-close" onclick="HackTerminal.close()" title="Свернуть">✖</button>
+            </div>
+            <div class="ht-screen">
+                <div class="ht-output" id="htOutput"></div>
+                <div class="ht-line"><span class="ht-prompt">root@target:~#</span> <span class="ht-cursor" id="htCursor">█</span></div>
             </div>
         </div>
 
@@ -404,5 +671,6 @@
         document.body.removeChild(ta);
     }
     </script>
+
 </body>
 </html>

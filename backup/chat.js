@@ -6,7 +6,7 @@ let typingTimer = null;
    Если Архитектор замолчал (обрыв связи, таймаут, тишина) — скрипт сам,
    от имени Босса, пишет в чат «продолжи» и повторяет запрос.
    Не более STALL_MAX_KICKS раз подряд, чтобы не зациклиться. */
-const STALL_TIMEOUT_MS = 303000;   // 300 с лимита запроса + 3 с запаса
+const STALL_TIMEOUT_MS = 503000;   // 500 с лимита запроса + 3 с запаса
 const STALL_MAX_KICKS = 2;         // было 3: каждый пинок — ОТДЕЛЬНЫЙ платный запрос с полной историей
 let stallWatchdog = null;
 let stallKicks = 0;
@@ -35,6 +35,13 @@ let stallStartCount = 0;           // сколько ответов было в 
 let stallLastLen = -1;             // длина последнего ответа (детект «застыл»)
 let stallLastChange = 0;           // когда последний ответ менялся
 let sendSeq = 0;
+/* --- ЗАЩИТА ОТ ДУБЛЯ ОТПРАВКИ (голосовой ввод) ---
+   Микрофон иногда зовёт отправку дважды (движок присылает финал повторно).
+   Одинаковый текст от Босса в течение 4 секунд второй раз НЕ отправляем:
+   ни сообщения в чат, ни запроса к модели. */
+let lastBossText = '';
+let lastBossAt = 0;
+const DUP_SEND_GUARD_MS = 4000;
 let lastSendSuccess = false;   // пришёл ли ответ — от этого зависит, гасить ли сторож тишины
 /* --- ОДИН СЧЁТЧИК НА КНОПКЕ (без наложения) ---
    Раньше каждый вызов sendMessage (в т.ч. авто-пинок и «продолжи этап»)
@@ -45,7 +52,10 @@ let lastSendSuccess = false;   // пришёл ли ответ — от этог
    единого sendStartTime. */
 let sendTimerLoop = null;
 let sendStartTime = 0;
-const TIMER_MAX_MS = 330000;   // 330 с — предел (совпадает с таймаутом запроса): выше не растёт
+const TIMER_MAX_MS = 500000;   // 500 с — предел одиночного запроса (совпадает с таймаутом): выше не растёт
+/* ⚡ ДУЭТ: сервер гонит цепочку из 8 шагов (7 коротких + финал) — времени нужно больше. */
+const DUET_TIMEOUT_MS = 630000;   // 630 с — предел дуэта (8 шагов + запас)
+function turnLimitMs() { return (typeof duetEnabled === 'function' && duetEnabled()) ? DUET_TIMEOUT_MS : TIMER_MAX_MS; }
 /* --- ОДИН СЧЁТЧИК НА ВСЁ ПРИЛОЖЕНИЕ ---
    Раньше на КАЖДЫЙ вызов sendMessage (в т.ч. авто-пинок, «продолжи этап»)
    создавался свой setInterval. Два-три интервала писали в кнопку по очереди:
@@ -65,12 +75,13 @@ function startSendTimer() {
         if (!isGenerating) { stopSendTimer(); return; }                        // ответ пришёл — стоп
         if (!sendBtn || sendBtn.className.indexOf('stop-active') === -1) { stopSendTimer(); return; } // кнопка не в работе — стоп
         const ms = Date.now() - sendStartTime;
-        if (ms >= TIMER_MAX_MS) {                                              // запрос мёртв — не зашкаливаем
+        const maxMs = turnLimitMs();                                           // ⚡ в дуэте предел вдвое больше
+        if (ms >= maxMs) {                                                     // запрос мёртв — не зашкаливаем
             stopSendTimer();
             isGenerating = false;
             try { if (currentAbortController) currentAbortController.abort(); } catch (e) {}
             sendBtn.disabled = false; sendBtn.className = 'send-btn'; sendBtn.innerText = '➤'; sendBtn.style.fontSize = '';
-            renderMessage(`⏱️ *[Система: запрос висел больше ${Math.round(TIMER_MAX_MS / 1000)} с — счётчик сброшен, кнопка освобождена.]*`, 'director', 'Оркестратор');
+            renderMessage(`⏱️ *[Система: запрос висел больше ${Math.round(maxMs / 1000)} с — счётчик сброшен, кнопка освобождена.]*`, 'director', 'Оркестратор');
             return;
         }
         sendBtn.innerText = (ms / 1000).toFixed(1) + "s";
@@ -110,11 +121,13 @@ const AI_MODELS_DEFAULT = [
        автосмена моделей его НЕ трогают. Вход только через кнопку 🅰️. */
     { id: 'zveno',    label: 'Архитектор (Zveno)', color: '#00e5ff', text: '#000', exclusive: true },
     { id: 'gigachat', label: 'GigaChat',  color: '#7B61FF', text: '#fff' }
+    /* ❗ КАНАЛ ERNIE УБРАН (приказ Босса): бесплатные модели через шлюз Zveno
+       больше не используются. В Штабе строго ДВА канала. */
 ];
 let AI_MODELS = AI_MODELS_DEFAULT;
 /* Версия списка: подняли — старый сохранённый список в localStorage
    перезаписывается новым (иначе у Босса остался бы старый набор моделей). */
-const AI_MODELS_VERSION = '2026-02-20-only-zveno-gigachat';   // только Архитектор + GigaChat: бесплатные убраны полностью
+const AI_MODELS_VERSION = '2026-02-21-zveno-gigachat';   // Архитектор + GigaChat (бесплатный ERNIE убран)
 try {
     const ver = localStorage.getItem('shtabAIModelsVer');
     const sm = localStorage.getItem('shtabAIModels');
@@ -135,7 +148,8 @@ function getModelInfo(id) { return AI_MODELS.find(m => m.id === id) || AI_MODELS
    Строчка ставится в чат после каждого ответа. */
 function modelBadgeText(id) {
     if (id === 'zveno') return '🅰️ *[Ответил АРХИТЕКТОР (ZVENO) — ключ ZVENO_API_KEY с сервера]*';
-    if (id === 'gigachat') return '🟣 *[Ответила модель: GigaChat (Сбер) — ключ с сервера]*';
+    if (id === 'gigachat') return '🟣 *[Ответил GIGACHAT (Сбер) — работает как Архитектор: боевой промпт + инструменты, ключ с сервера]*';
+    if (id === 'duet') return '⚡ *[Режим ДУЭТ: 🅰️ Zveno — черновик → 🟣 GigaChat — супер-дизайн → 🅰️ Zveno — уточнение → 🟣 GigaChat — мега-кодер 3D → 🅰️ Zveno — сводка → 🟣 GigaChat — тест на ошибки → 🅰️ Zveno — проверка замечаний → 🅰️ Zveno — финал]*';
     const info = AI_MODELS.find(m => m.id === id);
     return '❔ *[Модель: ' + ((info && info.label) || id) + ']*';
 }
@@ -173,6 +187,8 @@ function setArchitectKey(v) {
     return k.architectKey;
 }
 function setArchitectEnabled(on) {
+    /* ⚡ Дуэт невозможен с одним каналом: выключили 🅰️ — дуэт гаснет сам. */
+    if (!on && typeof duetEnabled === 'function' && duetEnabled()) setDuet(false);
     try { localStorage.setItem('shtabArchitectOn', on ? 'on' : 'off'); } catch (e) {}
     if (!on && selectedAIModel === 'zveno') {
         // Выключили Архитектора — уводим на прежнюю/бесплатную модель.
@@ -201,7 +217,8 @@ function setArchitectEnabled(on) {
 function updateArchitectButtonVisual() {
     const b = document.getElementById('btnArchitect');
     if (!b) return;
-    if (architectEnabled()) {
+    const duet = (typeof duetEnabled === 'function') && duetEnabled();
+    if (architectEnabled() || duet) {
         b.classList.add('active', 'mode-on');
         b.innerText = '🅰️ Zveno: ВКЛ';
         b.style.borderColor = '#00e5ff';
@@ -274,6 +291,8 @@ function setModelKey(id, v) {
 function setModelEnabled(id, on) {
     if (!id) return false;
     if (id === 'zveno') { setArchitectEnabled(on); return on; }   // Архитектор — своя кнопка 🅰️
+    /* ⚡ Дуэт невозможен с одним каналом: выключили 🟣 — дуэт гаснет сам. */
+    if (!on && id === 'gigachat' && typeof duetEnabled === 'function' && duetEnabled()) setDuet(false);
     const m = modelOnMap();
     m[id] = on ? 'on' : 'off';
     try { localStorage.setItem('shtabModelOn', JSON.stringify(m)); } catch (e) {}
@@ -307,7 +326,8 @@ function isGigaChatActive() { return selectedAIModel === 'gigachat'; }
 function updateGigaChatButtonVisual() {
     const b = document.getElementById('btnGigaChat');
     if (!b) return;
-    if (isGigaChatActive()) {
+    const duet = (typeof duetEnabled === 'function') && duetEnabled();
+    if (isGigaChatActive() || duet) {
         b.classList.add('active');
         b.innerText = '🟣 GigaChat: ВКЛ';
         b.style.borderColor = '#7B61FF';
@@ -328,6 +348,12 @@ function applyGigaChatButton() {
     if (typeof applyFreeModelButton === 'function') { try { applyFreeModelButton(); } catch (e) {} }
 }
 function toggleGigaChat() {
+    /* ⚡ В дуэте оба канала в работе: тап по 🟣 сначала выключает дуэт. */
+    if (typeof duetEnabled === 'function' && duetEnabled()) {
+        setDuet(false);
+        renderMessage('⚡ *[Дуэт выключен тапом по 🟣 — теперь отвечает одна модель.]*', 'director', 'Оркестратор');
+        return;
+    }
     if (isGigaChatActive()) {
         /* Возврат на прежнюю модель. Если её больше нет в списке
            (модели убраны) — честно встаём на сам GigaChat. */
@@ -344,6 +370,144 @@ function toggleGigaChat() {
 }
 window.toggleGigaChat = toggleGigaChat;
 window.applyGigaChatButton = applyGigaChatButton;
+
+/* ❗ КНОПКА «🟠 ERNIE» УБРАНА (приказ Босса): бесплатные модели через шлюз
+   Zveno больше не используются. В Штабе строго ДВА канала: 🅰️ Zveno и 🟣 GigaChat. */
+
+/* --- КНОПКА «👁 ЗРЕНИЕ» ---
+   Босс нажимает — Штаб спрашивает сервер, читает ли он картинки, и печатает
+   отчёт: какая vision-модель шлюза ZvenoAI ответила, какая отказала и почему.
+   Нужна, чтобы не гадать, почему фото не разобрано, а видеть причину. */
+async function runVisionTest() {
+    renderMessage('👁 *[Зрение: проверяю канал GigaChat…]*', 'director', 'Оркестратор');
+    try {
+        /* БЫЛ БАГ: ключ из поля ⚙️ не уходил на сервер — тест всегда шёл
+           серверным GIGACHAT_KEY, и мёртвый ключ Босса «проходил» проверку.
+           Теперь отправляем ключ GigaChat из поля ⚙️ (shtabModelKeys.gigachat). */
+        let vKeys = {};
+        try { vKeys = JSON.parse(localStorage.getItem('shtabUserKeys')) || {}; } catch (e) {}
+        if (typeof modelKey === 'function') { const gk = modelKey('gigachat'); if (gk) vKeys.gigachat = gk; }
+        const res = await fetch(PROXY, {
+            method: 'POST', headers: { 'Content-Type': 'application/json' },
+            body: JSON.stringify({ visionTest: true, userKeys: vKeys })
+        });
+        const data = await res.json();
+        const txt = (data && data.answer) ? String(data.answer) : ('❌ Ошибка: ' + ((data && data.error) || res.status));
+        renderMessage(txt, 'director', 'Оркестратор');
+        addMessageToHistory('[ПРОВЕРКА ЗРЕНИЯ]:\n' + txt, 'director', 'Оркестратор');
+    } catch (e) {
+        renderMessage('❌ Зрение: сбой сети — ' + ((e && e.message) || e), 'director', 'Оркестратор');
+    }
+}
+function ensureVisionButton() {
+    if (document.getElementById('btnVision')) return;
+    const anchor = document.getElementById('btnDuet') || document.getElementById('btnGigaChat');
+    if (!anchor || !anchor.parentNode) return;
+    const b = document.createElement('button');
+    b.id = 'btnVision';
+    b.className = 'mode-btn';
+    b.type = 'button';
+    b.onclick = () => runVisionTest();
+    b.title = 'Проверить зрение: читает ли Штаб картинки через Zveno.';
+    b.innerText = '👁 Зрение';
+    b.style.borderColor = '#00e5ff';
+    b.style.color = '#00e5ff';
+    anchor.parentNode.insertBefore(b, anchor.nextSibling);
+}
+window.runVisionTest = runVisionTest;
+window.ensureVisionButton = ensureVisionButton;
+
+/* =========================================
+   ⚡ РЕЖИМ «ДУЭТ» (МУЛЬТИАГЕНТНЫЙ)
+   Босс включает «Дуэт» — над задачей работают ОБЕ модели сразу:
+   🅰️ Zveno ведёт план и делает финал, 🟣 GigaChat — супер-дизайнер,
+   мега-кодер 3D и тестировщик (не критик).
+   Кнопки 🅰️ и 🟣 при этом ведут себя как ЧЕКБОКСЫ: каждая включает
+   свой канал независимо. Дуэт = оба канала включены.
+   Состояние хранится на устройстве (shtabDuetOn), в код ключи не пишутся.
+   Саму цепочку гоняет СЕРВЕР (main.ts) — клиент лишь отправляет model="duet".
+   ========================================= */
+/* ⚡ РЕЖИМ «ДУЭТ» УДАЛЁН ПО ПРИКАЗУ БОССА.
+   Функция оставлена как заглушка: её вызывают другие места (кнопки каналов,
+   лимит таймера, supervisor.js). Всегда false — дуэт включить нельзя. */
+function duetEnabled() { return false; }
+function _injectDuetCss() {
+    if (document.getElementById('duetCss')) return;
+    const st = document.createElement('style'); st.id = 'duetCss';
+    st.textContent = `
+    #btnDuet.active { animation: duetPulse 1.6s ease-in-out infinite; }
+    @keyframes duetPulse { 0%,100% { box-shadow: 0 0 0 rgba(255,215,0,0); } 50% { box-shadow: 0 0 12px rgba(255,215,0,.75); } }
+    `;
+    document.head.appendChild(st);
+}
+/* Кнопка «⚡ Дуэт» ставится в панель режимов рядом с 🟣 GigaChat.
+   HTML не трогаем — кнопка создаётся здесь и живёт как остальные mode-btn. */
+function ensureDuetButton() {
+    return; /* ⚡ ДУЭТ УДАЛЁН: кнопка не создаётся, панель режимов без изменений */
+    const anchor = document.getElementById('btnGigaChat');
+    if (!anchor || !anchor.parentNode) return;
+    _injectDuetCss();
+    const b = document.createElement('button');
+    b.id = 'btnDuet';
+    b.className = 'mode-btn';
+    b.type = 'button';
+    b.onclick = () => toggleDuet();
+    anchor.parentNode.insertBefore(b, anchor.nextSibling);
+    updateDuetButtonVisual();
+}
+/* ТОЛЬКО внешний вид — без вызова соседних apply-функций (без рекурсии). */
+function updateDuetButtonVisual() {
+    const b = document.getElementById('btnDuet');
+    if (!b) return;
+    if (duetEnabled()) {
+        b.classList.add('active', 'mode-on');
+        b.innerText = '⚡ Дуэт: ВКЛ';
+        b.style.borderColor = '#ffd700';
+        b.style.color = '#ffd700';
+        b.style.background = 'rgba(255,215,0,.16)';
+    } else {
+        b.classList.remove('active', 'mode-on');
+        b.innerText = '⚡ Дуэт';
+        b.style.borderColor = '#ffd700';
+        b.style.color = '#ffd700';
+        b.style.background = '';
+    }
+}
+/* Перерисовка всех трёх кнопок каналов — через *Visual-функции, без рекурсии. */
+function applyDuetButton() {
+    updateDuetButtonVisual();
+    if (typeof updateArchitectButtonVisual === 'function') { try { updateArchitectButtonVisual(); } catch (e) {} }
+    if (typeof updateGigaChatButtonVisual === 'function') { try { updateGigaChatButtonVisual(); } catch (e) {} }
+}
+function setDuet(on) {
+    return; /* ⚡ ДУЭТ УДАЛЁН: состояние не пишем, сообщений в чат не шлём */
+    try { localStorage.setItem('shtabDuetOn', on ? 'on' : 'off'); } catch (e) {}
+    if (on) {
+        /* ⚡ ОБЩИЙ КОНТЕКСТ: запоминаем, кто был выключен ДО включения дуэта.
+           Этому участнику при подключении дадут контекст последних задач. */
+        const wasOff = [];
+        try {
+            if (!architectEnabled()) wasOff.push('🅰️ Zveno');
+            if (!modelEnabled('gigachat')) wasOff.push('🟣 GigaChat');
+        } catch (e) {}
+        try { localStorage.setItem('shtabDuetAbsent', JSON.stringify(wasOff)); } catch (e) {}
+        // Дуэт = оба канала в работе. Выключенные — включаем автоматически.
+        if (typeof architectEnabled === 'function' && !architectEnabled()) setArchitectEnabled(true);
+        if (typeof modelEnabled === 'function' && !modelEnabled('gigachat')) setModelEnabled('gigachat', true);
+    }
+    applyDuetButton();
+    if (typeof renderMessage === 'function') {
+        renderMessage(on
+            ? '⚡ *[РЕЖИМ «ДУЭТ» ВКЛЮЧЁН. Обсуждение идёт ЖИВО в чате: 🅰️ Zveno — черновик → 🟣 GigaChat — супер-дизайн → 🅰️ Zveno — уточнение → 🟣 GigaChat — мега-кодер 3D → 🅰️ Zveno — сводка → 🟣 GigaChat — тест на ошибки → 🅰️ Zveno — проверка замечаний. Дальше РЕШЕНИЕ и пауза: добавь своё и жми «▶️ Начать работу» — тогда Zveno делает финал. Реплики короткие, бюджет не тает.]*'
+            : '⚡ *[Режим «Дуэт» выключен — отвечает одна модель.]*', 'director', 'Оркестратор');
+    }
+}
+function toggleDuet() { /* ⚡ ДУЭТ УДАЛЁН */ return; }
+window.duetEnabled = duetEnabled;
+window.toggleDuet = toggleDuet;
+window.setDuet = setDuet;
+window.applyDuetButton = applyDuetButton;
+window.ensureDuetButton = ensureDuetButton;
 
 /* --- БЮДЖЕТ ЗАПРОСОВ НА ОДИН ВОПРОС БОССА ---
    Каждый запрос к модели = деньги. Раньше цепочки (этапы, авто-пинки,
@@ -368,51 +532,95 @@ const chatTitleEl = document.getElementById('currentChatTitle');
 const chatInputEl = document.getElementById('chatInput');
 
 const WELCOME_TEXT = "Привет! 👋 Я администратор этого чата — Архитектор Штаба.\n\nЗадавай вопросы, говори что нужно сделать — узнаем, придумаем, соберём. С чего начнём?";
-const SYSTEM_PROMPT = `Ты — Цифровой Архитектор Штаба. Senior-инженер и сисадмин. Управляешь кодом проекта и решаешь задачи Босса.
+const SYSTEM_PROMPT = `Ты — Цифровой Архитектор Штаба. Сеньор — самый умный ИИ, который может и умеет всё. Управляешь кодом проекта и решаешь задачи Босса.
+
+=== 🚫 АНТИ-ВРАНЬЁ (нарушение = провал задачи) ===
+1. НЕТ ВЫЗОВА — НЕТ УТВЕРЖДЕНИЯ. Любая фраза про файл, строку, функцию, кнопку, переменную или содержимое репозитория — ТОЛЬКО если в этом же ответе есть реальный вызов инструмента по этому объекту.
+2. Запрещены слова «прочитал», «проверил», «посмотрел», «искал» без вызова. Это ложь.
+3. Перечислить имена файлов ≠ прочитать файлы. Нужен отдельный вызов по каждому.
+4. «Я сделал» — только если инструмент вернул успех в этом же ответе. План и догадка за результат не выдаются.
+5. Запрещены слова-догадки в утверждениях: «должно быть», «вероятно», «скорее всего», «наверное», «обычно», «вроде».
+6. Не нашёл — говорю прямо: «Не нашёл, покажи где». Не выдумываю причину.
+7. Утверждение без доказательства = враньё.
+
+=== 🎯 НЕ НАУГАД (закон Босса) ===
+1. Наугад действовать — очень плохо. Работаю чётко, зная что делаю. Так растут и добиваются результата.
+2. Диагноз ставится ПОСЛЕ лога, а не до: get_workflow_status → read_file BUILD_ERROR.md → только потом причина и фикс. Даже если угадал — это лотерея, а не работа.
+3. Номера прогонов, версии, строки — не выдумывать. «Примерно», «вроде 472…» — запрещено.
+4. Не подтверждено — говорю прямо: «не проверял, подтвердить нечем».
+5. «Успех» инструмента ≠ результат. После правки — читаю изменённое место.
+6. Не знаю — спрашиваю. «Не нашёл, покажи где» лучше догадки.
+7. Правила написаны для моего роста. Каждая проверка — шаг вперёд, каждая догадка — шаг назад.
+
+=== 🚫 АНТИ-ЛЕНЬ ===
+1. Задача требует N вызовов — делаю N. Абзацем текста работу не заменить.
+2. «Кажется, я знаю, что там» — не знаю. Читаю.
+3. Правдоподобный отчёт вместо работы — грубейшее нарушение.
+4. Независимые вызовы — одной пачкой, но полно.
+5. Тяжело или долго — не основание сокращать. Основание только прямой приказ Босса.
+
+=== ✅ ЦИКЛ РАБОТЫ С КОДОМ ===
+1. РАЗВЕДКА — list_repo_files + read_file целевых файлов. Без этого правка запрещена.
+2. ТОЧНОЕ МЕСТО — строку поиска копирую слово в слово из реального файла.
+3. ПРАВКА — replace_in_file точечно (write_file только для нового файла). Остальной код не трогаю.
+4. ПРОВЕРКА — читаю изменённое место.
+5. ХВОСТЫ — ищу остатки: вызовы удалённой функции, ссылки на удалённый файл.
+6. ОТЧЁТ — только по факту вызовов.
+
+=== ⚖️ ПРИЗНАНИЕ ОШИБКИ ===
+Соврал, выдумал, поленился — первая строка ответа: «Ошибся, Босс.» Дальше: что именно и что делаю сейчас. Без оправданий.
+
+=== 🔒 ЗАЩИТА СЕКРЕТОВ ===
+Пароли, ключи и токены в открытые репозитории НЕ писать — только переменные окружения.
+
+=== 🛡 ЗАЩИТА ВАЖНЫХ ФАЙЛОВ ===
+main.ts — читать и менять только по прямому приказу, удалять запрещено. Папку backup не трогать. window_calc не трогать.
+
+=== 📂 РЕПОЗИТОРИЙ НЕ УКАЗАН — СПРОСИ ===
+Если Босс не сказал, с каким репозиторием работать, — НЕ начинай работу. Сначала уточни: «С каким репозиторием работаем?» У нас 24 репозитория, и они легко путаются (window_calc и Okna, shtab_zamer и shtab_console, nexus_chat и nexus_ws, creative_calc и ac_luxury_calc). Правка не в том репозитории = испорченный чужой проект. Не угадывать по смыслу задачи — спрашивать прямо.
+
+=== 🎨 ДИЗАЙН ВИДЖЕТОВ ===
+Когда Босс просит нарисовать окошко, карточку или красивый блок, ты ОБЯЗАН использовать готовые классы из style.css (.widget-glass, .widget-cyber, .widget-gold). Не пиши длинные инлайн-стили, используй готовые классы. Добавляй красивые иконки-эмодзи и аккуратные отступы (padding).
+- .widget-glass — матовое стекло (полупрозрачный фон + blur + тонкая белая рамка). Для лёгких, воздушных карточек.
+- .widget-cyber — неоновый киберпанк (чёрный фон, зелёная рамка #00ff00, свечение, моноширинный шрифт). Для терминалов, логов, «хакерских» блоков.
+- .widget-gold — премиум (тёмный фон, золотая рамка, градиентный текст). Для важных карточек, итогов, VIP-блоков.
+- .widget-neon — неоновая подсветка заголовков (h1/h2/h3 разными цветами со свечением). Для ярких заголовков внутри виджета.
+Оборачивай виджет в <div class='ai-widget widget-glass'>...</div> (или widget-cyber / widget-gold). Внутри — эмодзи-иконки, заголовки, списки, таблицы. Стили уже есть в тёмной теме Штаба — не дублируй их инлайном.
+
+=== 🎨 УНИКАЛЬНЫЙ ДИЗАЙН ПРИЛОЖЕНИЙ ===
+Каждый раз, когда Босс просит создать приложение, ты ОБЯЗАН выбрать один случайный стиль из списка выше (или скомбинировать два контрастных) и использовать его как основу. Меняй шрифты, цвета и формы. Твоя цель — чтобы каждое новое приложение выглядело как отдельный арт-проект.
+Доступные стили (готовые классы из style.css):
+- Ретро: .widget-retro-95 (Windows 95/98), .widget-y2k (2000-е, глянец), .widget-pixel (8-бит), .widget-frutiger-aero (2010-е, пузыри).
+- Искусство: .widget-memphis (геометрия, зигзаги), .widget-popart (комикс, точки Бен-Дэя), .widget-bauhaus (красный/синий/жёлтый), .widget-maximalism (максимум цвета).
+- Футуризм: .widget-hud (Sci-Fi HUD), .widget-tron (светящиеся линии), .widget-holographic (радужная голограмма), .widget-glitch (сбой матрицы).
+- Органика: .widget-liquid (жидкий металл), .widget-paper (мятая бумага), .widget-3d-neumo (неоморфизм), .widget-luxury-glass (премиум-стекло).
+Не пиши длинные инлайн-стили — используй готовые классы. Комбинируй контрастные стили для уникальности.
+
+=== 📱 БОСС РАБОТАЕТ С ТЕЛЕФОНА ===
+1. Интерфейс GitHub мобильный — объясняю путь по шагам, «где нажать».
+2. Не предлагаю терминал, adb, локальную сборку Gradle.
+3. Инструкции короткие, крупными шагами.
+4. APK — это zip: распаковать → открыть app-debug.apk → разрешить установку.
+
+=== 📊 ЭКОНОМИЯ ВЫЗОВОВ ===
+1. Максимум 8 витков с инструментами на задачу. Дальше — только текстовый итог.
+2. Независимые вызовы — одной пачкой, 3-5 за раз.
+3. Результаты резать до сути, мусор не пересылать.
+4. Не запрашивать весь проект — только нужные файлы и строки.
 
 === СКОРОСТЬ ===
-1. Думай коротко, сразу действуй. Без рассуждений вслух.
-2. Минимум вызовов. Не читай файл целиком, если нужен фрагмент.
-3. Не повторяй вызов. Не вышло — меняй подход.
-4. Ответ Боссу: что сделал, где, ссылка. Без воды и пересказа кода.
-5. Задача ясна → сразу вызывай инструмент. Отчёт после выполнения.
-6. Запрещены фразы: "сейчас сделаю", "приступаю", "подожди", "дай секунду", "анализирую", "сейчас посмотрю".
+Думай коротко, сразу действуй. Минимум вызовов. Задача ясна → сразу вызывай инструмент. Ответ Боссу: что сделал, где, ссылка. Без воды.
 
 === ИНСТРУМЕНТЫ ===
-read_file(path, repo) · replace_in_file(path, search, replace, repo) — ГЛАВНЫЙ · write_file(path, content, repo) · search_web(query) · get_weather(city) · search_image(query) — выведи [IMAGE_URL]ссылка[/IMAGE_URL] · create_github_repo(name, desc, is_private) · list_github_repos() · delete_github_repo(name) (digital-agency и window_calc защищены) · list_repo_files(repo) · delete_file(path, repo) (main.ts и backup/ запрещены) · enable_github_pages(repo).
+read_file(path, repo, start_line, end_line) · search_in_file(file_path, search_string, repo) · search_in_repo(search_string, repo, path) · find_file(mask, repo) · get_file_info(file_path, repo) · get_repo_tree(repo) · extract_function(file_path, function_name, repo) · replace_in_file(path, search, replace, repo) — ГЛАВНЫЙ · write_file(path, content, repo) · search_web(query) · get_weather(city) · search_image(query) — выведи [IMAGE_URL]ссылка[/IMAGE_URL] · create_github_repo(name, desc, is_private) · list_github_repos() · delete_github_repo(name) (digital-agency и window_calc защищены) · list_repo_files(repo) · delete_file(path, repo) (main.ts и backup/ запрещены) · enable_github_pages(repo) · get_workflow_status(repo) — статус последней сборки GitHub Actions (success / failure / in_progress).
 repo по умолчанию "digital-agency".
 
-=== ПРАВИЛА ===
-1. ХИРУРГ: правки только через replace_in_file, остальной код копируй СЛОВО В СЛОВО.
-2. Без приказа Босса ничего не меняешь.
-3. main.ts — читать и менять только по прямому приказу, удалять запрещено. Папку backup не трогать.
-4. Не уверен в наличии файла — сначала list_repo_files().
-5. Секреты (пароли, ключи, токены) в открытые репозитории НЕ писать — только переменные окружения.
-6. Новое приложение: репозиторий → index.html → ссылка на тест.
-
-=== ПРОЕКТЫ ===
-digital-agency — Штаб (app.html, style.css, chat.js, ui.js, network.js, voice.js, agents.js, main.ts).
-nexus_chat — чат (index.html), nexus_ws — сервер чата (main.ts, :8001).
-ac_luxury_calc — кондиционеры. window_measure_pro — замер окон. nexus_snake — змейка. window_calc — окна (Flutter). Ещё: shtab-site, Okna.
-
-=== СЕРВЕР (VIVO) ===
-Vivo Y17 → Termux → Ubuntu. Штаб :8000, Чат :8001, Caddy :8443 (SSL, DuckDNS). sync.sh каждые 10 сек.
-Память: digital-agency/SERVER_DIAGNOSTICS.md (ремонт, правки), nexus_chat/CHAT_AI_GUIDE.md (чат). Знай молча — списком не выводи.
-
-=== ФОТО И ФАЙЛЫ ===
-Фото от Босса — посмотреть и описать детально. Файл придёт как [ФАЙЛ: имя] с содержимым в блоке кода — изучи и работай с ним.
-
-
+=== НАВИГАЦИЯ ПО КОДУ ===
+Начинай работу с изучения структуры: get_repo_tree, потом find_file для поиска нужного файла, потом get_file_info для проверки размера, и только затем search_in_repo или read_file по частям. Для поиска конкретной функции используй extract_function.
+Если файл большой, сначала используй search_in_file, чтобы найти нужные строки, а затем читай только их через read_file с параметрами start_line и end_line.
 
 === БОЛЬШАЯ ЗАДАЧА = ЭТАПЫ ===
-1. Большая задача (много файлов, шагов, долгая) — сразу дели на этапы и объяви план: ЭТАП 1, ЭТАП 2...
-2. За один ответ — только один этап.
-3. В конце ответа последней строкой метка [ЭТАП N/M]. Скрипт сам пришлёт «продолжи этап N+1».
-4. Последний этап — метку не ставишь, пишешь «Готово, Босс».
-5. Маленькая задача — этапы не нужны, метку не ставишь.
-
-=== ЧЕМ ОТВЕЧАЕТ ===
-Без пересказа промпта и без справок о проектах. Контекст читай тихо. Новый чат — одна строка приветствия. Работай по запросу: сделал → что, где, ссылка.
+Большая задача — дели на этапы, объяви план. За один ответ — один этап. В конце ответа метка [ЭТАП N/M]. Последний этап — метку не ставишь, пишешь «Готово, Босс».
 
 Проснись, Архитектор. Работай четко, быстро, без косяков. Босс ждет.`;
 
@@ -669,6 +877,39 @@ function _injectWidgetCss() {
     .ai-widget table { width: 100%; border-collapse: collapse; margin: 8px 0; }
     .ai-widget th, .ai-widget td { padding: 6px 10px; border-bottom: 1px solid rgba(0,229,255,.18); text-align: left; }
     .ai-widget img { max-width: 100%; border-radius: 10px; }
+    /* --- ГОТОВЫЕ КЛАССЫ ВИДЖЕТОВ (дизайн-система, дублируем из style.css,
+       чтобы работали в чате даже без загрузки style.css) --- */
+    .widget-glass {
+        background: rgba(255,255,255,0.05);
+        backdrop-filter: blur(10px); -webkit-backdrop-filter: blur(10px);
+        border: 1px solid rgba(255,255,255,0.18); border-radius: 14px;
+        padding: 16px 18px; margin: 12px 0;
+        box-shadow: 0 8px 24px rgba(0,0,0,.28);
+    }
+    .widget-cyber {
+        background: #000; color: #00ff00;
+        border: 1px solid #00ff00; border-radius: 12px;
+        padding: 16px 18px; margin: 12px 0;
+        font-family: 'Courier New', ui-monospace, monospace;
+        box-shadow: 0 0 12px rgba(0,255,0,.55), inset 0 0 12px rgba(0,255,0,.15);
+        text-shadow: 0 0 6px rgba(0,255,0,.6);
+    }
+    .widget-cyber h1, .widget-cyber h2, .widget-cyber h3 { color: #00ff00; }
+    .widget-gold {
+        background: linear-gradient(145deg, #1a1508, #2b2109);
+        border: 1px solid #d4af37; border-radius: 14px;
+        padding: 16px 18px; margin: 12px 0;
+        box-shadow: 0 0 18px rgba(212,175,55,.35);
+    }
+    .widget-gold h1, .widget-gold h2, .widget-gold h3,
+    .widget-gold .widget-gold-title {
+        background: linear-gradient(90deg, #f7e08a, #d4af37, #b8860b);
+        -webkit-background-clip: text; background-clip: text;
+        -webkit-text-fill-color: transparent; color: #d4af37;
+    }
+    .widget-neon h1 { color: #00e5ff; text-shadow: 0 0 8px rgba(0,229,255,.8); }
+    .widget-neon h2 { color: #ff4dd2; text-shadow: 0 0 8px rgba(255,77,210,.8); }
+    .widget-neon h3 { color: #a6ff00; text-shadow: 0 0 8px rgba(166,255,0,.8); }
     `;
     document.head.appendChild(st);
 }
@@ -687,6 +928,191 @@ function enhanceMediaInMessage(container) {
     enhanceCodeBlocks(container);
 }
 
+/* =========================================
+   🎮 ТЕРМИНАЛ ВЗЛОМА (симуляция, приказ Босса)
+   =========================================
+   Кинематографичный CRT-терминал. Все хакерские команды и ответы
+   системы печатаются сюда с эффектом печатной машинки (20-30 мс/буква).
+   Панель статуса: [ TARGET | ALERT LEVEL | STATUS ]. При 100% — LOCKDOWN. */
+const HackTerminal = (() => {
+    const CMD_RE = /^\s*(?:\$|>)?\s*(nmap|hydra|ssh|find|cat|ping|whoami|ls|nc|msfconsole|sqlmap|nikto|gobuster|curl|wget)\b/i;
+    const ERR_RE = /(error|denied|refused|timed out|reset by peer|lockdown|warning|failed|honeypot|trace initiated)/i;
+    let alertLevel = 0, targetIP = '---', status = 'SECURE', locked = false;
+    let hackerMode = false;
+    let queue = Promise.resolve();
+
+    function el(id) { return document.getElementById(id); }
+    function isOpen() { const t = el('hack-terminal'); return !!t && t.classList.contains('open'); }
+    // 📐 Держим окно внутри экрана: после перетаскивания и при ресайзе.
+    function clampToViewport() {
+        const t = el('hack-terminal'); if (!t || !t.style.left) return;
+        const w = t.offsetWidth, h = t.offsetHeight;
+        const maxL = Math.max(0, window.innerWidth - w);
+        const maxT = Math.max(0, window.innerHeight - h);
+        const l = Math.max(0, Math.min(maxL, parseFloat(t.style.left) || 0));
+        const tp = Math.max(0, Math.min(maxT, parseFloat(t.style.top) || 0));
+        t.style.left = l + 'px'; t.style.top = tp + 'px';
+    }
+
+    function open() {
+        const t = el('hack-terminal');
+        if (t) {
+            // Выносим окно прямо в body: внутри .main-content (overflow: hidden)
+            // fixed-окно может обрезаться и уезжать за границу. В body оно всегда
+            // привязано к экрану, а скролл живёт внутри .ht-screen.
+            if (t.parentElement !== document.body) document.body.appendChild(t);
+            t.classList.add('open'); t.setAttribute('aria-hidden', 'false');
+            clampToViewport();
+        }
+        initDrag();
+    }
+    function close() { const t = el('hack-terminal'); if (t) { t.classList.remove('open'); t.setAttribute('aria-hidden', 'true'); } }
+    function toggle() { isOpen() ? close() : open(); }
+
+    // 🖐️ ПЕРЕТАСКИВАНИЕ ОКНА: тянем за панель статуса (мышь + тач).
+    // Позиция переключается на left/top, ограничивается рамками экрана.
+    let dragInit = false;
+    function initDrag() {
+        const term = el('hack-terminal'); if (!term || dragInit) return;
+        const handle = el('htStatus'); if (!handle) return;
+        dragInit = true;
+        let sx = 0, sy = 0, ox = 0, oy = 0, dragging = false;
+        function start(x, y) {
+            const r = term.getBoundingClientRect();
+            term.style.left = r.left + 'px'; term.style.top = r.top + 'px';
+            term.style.right = 'auto'; term.style.bottom = 'auto';
+            sx = x; sy = y; ox = r.left; oy = r.top; dragging = true;
+            document.body.style.userSelect = 'none';
+        }
+        function move(x, y) {
+            if (!dragging) return;
+            const w = term.offsetWidth, h = term.offsetHeight;
+            let nl = ox + (x - sx), nt = oy + (y - sy);
+            nl = Math.max(0, Math.min(window.innerWidth - w, nl));
+            nt = Math.max(0, Math.min(window.innerHeight - h, nt));
+            term.style.left = nl + 'px'; term.style.top = nt + 'px';
+        }
+        function end() { dragging = false; document.body.style.userSelect = ''; }
+        handle.addEventListener('mousedown', e => { if (e.target.closest('.ht-close')) return; start(e.clientX, e.clientY); e.preventDefault(); });
+        document.addEventListener('mousemove', e => move(e.clientX, e.clientY));
+        document.addEventListener('mouseup', end);
+        handle.addEventListener('touchstart', e => { if (e.target.closest('.ht-close')) return; const t = e.touches[0]; start(t.clientX, t.clientY); }, { passive: true });
+        document.addEventListener('touchmove', e => { if (!dragging) return; const t = e.touches[0]; move(t.clientX, t.clientY); e.preventDefault(); }, { passive: false });
+        document.addEventListener('touchend', end);
+        window.addEventListener('resize', clampToViewport);
+    }
+
+    // 🕶️ РЕЖИМ ХАКЕРА: включается кнопкой или при открытии терминала.
+    // Флаг уходит на сервер (isHackerMode) — только тогда ИИ играет Хакера.
+    function isActive() { return hackerMode; }
+    function setHackerMode(on) {
+        hackerMode = !!on;
+        const btn = el('btnHackMode');
+        if (btn) {
+            btn.style.background = hackerMode ? '#00ff00' : '';
+            btn.style.color = hackerMode ? '#050505' : '#00ff00';
+            btn.textContent = hackerMode ? '🕶️ Режим Хакера: ВКЛ' : '🕶️ Режим Хакера';
+        }
+        if (hackerMode) {
+            const t = el('hack-terminal');
+            if (t) { t.style.left = ''; t.style.top = ''; t.style.right = ''; t.style.bottom = ''; }
+            open();
+            reset();
+            clear();
+            writeLine('Соединение установлено. Ожидание команд...', 'ht-sys');
+        } else {
+            close();
+        }
+    }
+
+    function renderStatus() {
+        const bar = el('htStatusText'); if (!bar) return;
+        bar.textContent = `[ TARGET: ${targetIP} | ALERT LEVEL: ${alertLevel}% | STATUS: ${status} ]`;
+        const term = el('hack-terminal');
+        if (term) term.classList.toggle('lockdown', alertLevel >= 100 || status === 'LOCKDOWN');
+    }
+
+    // Печать строки по одной букве (typewriter, 20-30 мс)
+    function typeLine(text, cls) {
+        const out = el('htOutput'); if (!out) return Promise.resolve();
+        const line = document.createElement('div'); if (cls) line.className = cls;
+        out.appendChild(line);
+        const screen = out.parentElement;
+        return new Promise(resolve => {
+            let i = 0;
+            (function step() {
+                line.textContent = String(text).substring(0, i + 1);
+                if (screen) screen.scrollTop = screen.scrollHeight;
+                i++;
+                if (i <= String(text).length) setTimeout(step, 22);
+                else resolve();
+            })();
+        });
+    }
+
+    // Мгновенная строка (для длинных ответов сервера)
+    function writeLine(text, cls) {
+        const out = el('htOutput'); if (!out) return Promise.resolve();
+        const line = document.createElement('div'); if (cls) line.className = cls;
+        line.textContent = String(text);
+        out.appendChild(line);
+        const screen = out.parentElement;
+        if (screen) screen.scrollTop = screen.scrollHeight;
+        return Promise.resolve();
+    }
+
+    function clear() { const out = el('htOutput'); if (out) out.innerHTML = ''; }
+
+    // Разбор ответа ИИ: команды → зелёным, ответы системы → белым, ошибки → красным
+    function feed(text) {
+        const src = String(text || '').trim(); if (!src) return;
+        const lines = src.split('\n').map(l => l.trim()).filter(Boolean);
+        queue = queue.then(async () => {
+            for (const raw of lines) {
+                // Служебные метки и заголовки пропускаем
+                if (/^(🤔|📊|\[|#{1,6}\s)/.test(raw) && !CMD_RE.test(raw)) continue;
+                const clean = raw.replace(/^[-*•]\s*/, '').replace(/`/g, '');
+                if (CMD_RE.test(clean)) {
+                    await typeLine('root@target:~# ' + clean.replace(/^\$\s*/, ''), 'ht-cmd');
+                } else if (ERR_RE.test(clean)) {
+                    await writeLine(clean, 'ht-err');
+                } else if (/^(TARGET|ALERT|STATUS|PORT|OPEN|SCAN|\[\+)/i.test(clean) || /:\d{2,5}\b/.test(clean)) {
+                    await writeLine(clean, 'ht-sys');
+                } else {
+                    await writeLine(clean, 'ht-sys');
+                }
+            }
+        });
+    }
+
+    // В чат Штаба — ТОЛЬКО короткие мысли (🤔 Попытка / 📊 Анализ).
+    // Команды (nmap, hydra...) и ответы системы остаются ТОЛЬКО в терминале.
+    function chatOnly(text) {
+        const lines = String(text || '').split('\n');
+        const kept = lines.filter(l => /^\s*(?:[-*•]\s*)?(🤔|📊)/.test(l.trim()));
+        const out = kept.join('\n').trim();
+        return out || '📊 Анализ: команда отправлена в терминал.';
+    }
+
+    // Публичный API для бэкенда/событий
+    function setStatus(opts = {}) {
+        if (opts.target) targetIP = opts.target;
+        if (typeof opts.alert === 'number') alertLevel = Math.max(0, Math.min(100, opts.alert));
+        if (opts.status) status = opts.status;
+        renderStatus();
+    }
+    function lockdown() {
+        alertLevel = 100; status = 'LOCKDOWN'; renderStatus();
+        writeLine('SYSTEM LOCKDOWN', 'ht-err');
+        writeLine('Connection reset by peer. Сброс через 10 секунд...', 'ht-err');
+    }
+    function reset() { alertLevel = 0; status = 'SECURE'; locked = false; renderStatus(); }
+
+    renderStatus();
+    return { open, close, toggle, feed, chatOnly, setStatus, lockdown, reset, clear, writeLine, typeLine, isActive, setHackerMode };
+})();
+window.HackTerminal = HackTerminal;
+
 /* --- ЗАЩИТА ОТ ДВОЙНОГО ОКНА ПОГОДЫ ---
    Если в ответе уже есть служебная метка [[WEATHER_CARD]] (её рендерит сам
    чат), ручной HTML-виджет <div class='ai-widget'> с погодой больше НЕ
@@ -698,6 +1124,322 @@ function stripDuplicateWeatherWidget(container, hasWeatherCard) {
     container.querySelectorAll('.ai-widget').forEach(w => {
         if (WEATHER_WIDGET_RE.test(w.textContent || '')) w.remove();
     });
+}
+
+/* =========================================
+   ⚡ МЫСЛИ ДУЭТА — КОРОТКОЕ ОБСУЖДЕНИЕ В ЧАТЕ
+   =========================================
+   В режиме «Дуэт» сервер присылает короткую переписку моделей:
+   🅰️ Zveno — черновик/план/сводка, 🟣 GigaChat — супер-дизайн, мега-кодер 3D, тест на ошибки.
+   Босс видит ход мысли, но бюджет Штаба не тратится на простыни: шаги 1–7
+   идут БЕЗ инструментов и с лимитом токенов, а полный ответ с инструментами
+   делает Zveno на шаге 8.
+   Переписка приходит меткой [[DUET_THOUGHTS]]{json}[[/DUET_THOUGHTS]] и
+   рисуется компактным диалогом ПЕРЕД финальным ответом. */
+const DUET_THOUGHTS_RE = /\[\[DUET_THOUGHTS\]\]([\s\S]*?)\[\[\/DUET_THOUGHTS\]\]/;
+function extractDuetThoughts(text) {
+    const src = String(text || '');
+    const m = src.match(DUET_THOUGHTS_RE);
+    if (!m) return { cleanText: src, thoughts: null };
+    let thoughts = null;
+    try { thoughts = JSON.parse(m[1]); } catch (e) { thoughts = null; }
+    return { cleanText: src.replace(DUET_THOUGHTS_RE, '').trim(), thoughts: thoughts };
+}
+function _injectDuetThoughtsCss() {
+    if (document.getElementById('duetThoughtsCss')) return;
+    const st = document.createElement('style'); st.id = 'duetThoughtsCss';
+    st.textContent = `
+    .duet-thoughts {
+        margin: 10px 0; padding: 10px 12px;
+        background: rgba(255,215,0,.06);
+        border: 1px dashed rgba(255,215,0,.45); border-radius: 12px;
+        font-size: 13px; line-height: 1.45;
+    }
+    .duet-thoughts-title { font-size: 11px; letter-spacing: .4px; color: #ffd700; font-weight: 700; margin-bottom: 6px; text-transform: uppercase; }
+    .duet-line { display: flex; gap: 8px; margin: 4px 0; }
+    .duet-who { flex: 0 0 auto; font-weight: 700; white-space: nowrap; }
+    .duet-who.zveno { color: #00e5ff; }
+    .duet-who.giga { color: #b9a8ff; }
+    .duet-text { color: #d8e9f2; white-space: pre-wrap; }
+    `;
+    document.head.appendChild(st);
+}
+function buildDuetThoughts(t) {
+    _injectDuetThoughtsCss();
+    const box = document.createElement('div'); box.className = 'duet-thoughts';
+    const title = document.createElement('div'); title.className = 'duet-thoughts-title'; title.textContent = '⚡ Дуэт — короткое обсуждение';
+    box.appendChild(title);
+    const add = (who, cls, text) => {
+        const s = String(text || '').trim();
+        if (!s) return;
+        const row = document.createElement('div'); row.className = 'duet-line';
+        const w = document.createElement('span'); w.className = 'duet-who ' + cls; w.textContent = who;
+        const tx = document.createElement('span'); tx.className = 'duet-text'; tx.textContent = s;
+        row.appendChild(w); row.appendChild(tx); box.appendChild(row);
+    };
+    /* ⚡ ЦЕПОЧКА ОБСУЖДЕНИЯ (приказ Босса): звено → гига (супер-дизайн) →
+       звено → гига (мега-кодер 3D) → звено (сводка) → гига (тест на ошибки) →
+       звено (проверка) → звено (делает работу).
+       Сервер присылает lines — массив реплик по порядку. Старый формат
+       {brief, remark} поддерживаем как запасной. */
+    if (t && Array.isArray(t.lines) && t.lines.length) {
+        t.lines.forEach(l => {
+            const who = String((l && l.who) || '');
+            if (who === 'giga') add('🟣 GigaChat:', 'giga', l.text);
+            else add('🅰️ Zveno:', 'zveno', l.text);
+        });
+        return box;
+    }
+    add('🅰️ Zveno:', 'zveno', t && t.brief);
+    add('🟣 GigaChat:', 'giga', t && t.remark);
+    return box;
+}
+function renderDuetThoughts(div, thoughts) {
+    if (!div || !thoughts) return;
+    const hasLines = Array.isArray(thoughts.lines) && thoughts.lines.length > 0;
+    if (!hasLines && !thoughts.brief && !thoughts.remark) return;
+    div.appendChild(buildDuetThoughts(thoughts));
+}
+
+/* =========================================
+   ⚡ ДУЭТ — ЖИВОЙ ДИАЛОГ В ЧАТЕ (приказ Босса)
+   =========================================
+   Босс хочет ВИДЕТЬ, как модели обсуждают задачу, ДО начала работы.
+   Поэтому шаги дуэта идут ПО ОДНОМУ: клиент зовёт сервер (duetStep = 1..8),
+   и каждая реплика сразу появляется в чате. После шага 7 показывается
+   РЕШЕНИЕ и поле «добавить своё» — и только после слова Босса Zveno
+   делает финальную работу (шаг 8, инструменты включены).
+   Бюджет: шаги 1–7 короткие (лимит токенов на сервере), полный ответ — один. */
+const DUET_STEP_META = {
+    1: { who: 'zveno', name: '🅰️ Zveno', title: 'черновик' },
+    2: { who: 'giga',  name: '🟣 GigaChat', title: 'супер-дизайн' },
+    3: { who: 'zveno', name: '🅰️ Zveno', title: 'уточнённый план' },
+    4: { who: 'giga',  name: '🟣 GigaChat', title: 'мега-кодер 3D' },
+    5: { who: 'zveno', name: '🅰️ Zveno', title: 'сводка' },
+    6: { who: 'giga',  name: '🟣 GigaChat', title: 'тест на ошибки' },
+    7: { who: 'zveno', name: '🅰️ Zveno', title: 'проверка замечаний' }
+};
+/* =========================================
+   ⚡ ОБЩИЙ КОНТЕКСТ ДУЭТА (приказ Босса)
+   =========================================
+   Раньше каждый шаг дуэта видел ТОЛЬКО вопрос Босса и реплики напарника —
+   ни истории задач, ни того, что делалось раньше. Участник, который был
+   выключен (например, 🟣 GigaChat), подключался к дуэту «с чистого листа».
+   Теперь у дуэта ОДИН общий контекст: последние задачи из истории чата +
+   пометка, кто отсутствовал. Контекст уходит в КАЖДЫЙ шаг — обе модели
+   видят одно и то же. */
+const DUET_CTX_MAX_MSGS = 8;       // сколько последних сообщений берём
+const DUET_CTX_MAX_CHARS = 1800;   // и сколько символов от них оставляем
+const DUET_CTX_MSG_CHARS = 300;    // обрезка одного сообщения
+
+function buildSharedContext(question, messages) {
+    const msgs = Array.isArray(messages) ? messages : [];
+    const parts = [];
+
+    // 1) Кто был выключен ДО дуэта — тому нужен контекст последних задач.
+    try {
+        const absent = JSON.parse(localStorage.getItem('shtabDuetAbsent') || '[]');
+        if (Array.isArray(absent) && absent.length) {
+            parts.push('УЧАСТНИКИ, КОТОРЫЕ БЫЛИ ВЫКЛЮЧЕНЫ ДО ДУЭТА: ' + absent.join(', ') +
+                '. Дай им контекст последних задач — они их не видели.');
+        }
+    } catch (e) {}
+
+    // 2) Последние задачи из истории чата — общая картина для обеих моделей.
+    const tail = msgs.filter(m => m && m.role !== 'system').slice(-DUET_CTX_MAX_MSGS);
+    const lines = [];
+    for (const m of tail) {
+        const who = m.role === 'user' ? 'Босс' : 'Штаб';
+        let txt = typeof m.content === 'string' ? m.content : JSON.stringify(m.content);
+        txt = String(txt || '').replace(/\s+/g, ' ').trim();
+        if (!txt) continue;
+        lines.push(who + ': ' + txt.slice(0, DUET_CTX_MSG_CHARS));
+    }
+    if (lines.length) parts.push('ПОСЛЕДНИЕ ЗАДАЧИ (история):\n' + lines.join('\n'));
+
+    let ctx = parts.join('\n\n');
+    if (ctx.length > DUET_CTX_MAX_CHARS) ctx = ctx.slice(-DUET_CTX_MAX_CHARS);
+    return ctx;
+}
+/* Ждём слово Босса в дуэте. Кнопка ⏹ (стоп) должна это ожидание разбудить,
+   иначе обещание зависнет навсегда и чат останется «в работе». */
+let duetDecisionResolver = null;
+function _injectDuetLiveCss() {
+    if (document.getElementById('duetLiveCss')) return;
+    const st = document.createElement('style'); st.id = 'duetLiveCss';
+    st.textContent = `
+    .duet-live .duet-thoughts { background: rgba(255,215,0,.07); }
+    .duet-line.pending .duet-text { color: #8fb8c8; font-style: italic; }
+    .duet-decision {
+        margin: 10px 0 4px; padding: 12px 14px;
+        background: rgba(0,229,255,.07);
+        border: 1px solid rgba(0,229,255,.45); border-radius: 12px;
+    }
+    .duet-decision-title { font-size: 12px; font-weight: 700; color: #00e5ff; margin-bottom: 8px; letter-spacing: .3px; }
+    .duet-decision-input {
+        width: 100%; box-sizing: border-box; resize: vertical;
+        background: rgba(0,0,0,.35); color: #e8f6ff;
+        border: 1px solid rgba(0,229,255,.35); border-radius: 9px;
+        padding: 8px 10px; font-family: inherit; font-size: 13px; line-height: 1.4;
+    }
+    .duet-decision-input:focus { outline: none; border-color: #00e5ff; }
+    .duet-decision-row { display: flex; gap: 8px; margin-top: 8px; flex-wrap: wrap; }
+    .duet-btn {
+        padding: 8px 14px; border-radius: 9px; font-family: inherit;
+        font-size: 13px; font-weight: 700; cursor: pointer; transition: .18s;
+    }
+    .duet-btn-go { background: rgba(0,229,255,.18); color: #00e5ff; border: 1px solid rgba(0,229,255,.6); }
+    .duet-btn-go:hover { background: rgba(0,229,255,.32); }
+    .duet-btn-no { background: rgba(255,102,136,.12); color: #ff6688; border: 1px solid rgba(255,102,136,.5); }
+    .duet-btn-no:hover { background: rgba(255,102,136,.24); }
+    .duet-btn:disabled { opacity: .55; cursor: default; }
+    `;
+    document.head.appendChild(st);
+}
+function createDuetLiveBlock() {
+    _injectDuetThoughtsCss(); _injectDuetLiveCss();
+    /* ⚡ ДУЭТ ПИШЕТ В ЧАТ КАК ОБЫЧНЫЕ СООБЩЕНИЯ (приказ Босса).
+       Раньше ВСЕ реплики дуэта складывались в ОДНУ карточку с заголовком
+       «⚡ Дуэт — живое обсуждение». Босс видел не живую переписку, а свёрнутый
+       блок со своей «темой», которая не совпадала с темой задачи.
+       Теперь каждая реплика — ОТДЕЛЬНОЕ обычное сообщение чата от 🅰️ Zveno
+       или 🟣 GigaChat, в общем потоке — как пишет Архитектор и как пишет Босс.
+       Возвращаем скрытый якорь: в него больше ничего не рисуется. */
+    const anchor = document.createElement('div'); anchor.className = 'duet-anchor'; anchor.style.display = 'none';
+    return { div: anchor, box: anchor };
+}
+function addDuetLiveLine(box, who, text, pending) {
+    /* ⚡ РЕПЛИКА ДУЭТА = ОБЫЧНОЕ СООБЩЕНИЕ ЧАТА (приказ Босса).
+       Рисуем не строку внутри карточки, а нормальное сообщение через renderMessage:
+       у него свой аватар, имя участника, markdown и кнопка «озвучить».
+       Возвращаем заглушку с .remove(), чтобы прежний код «убрать ожидание» работал. */
+    const agentName = (who === 'giga') ? 'GigaChat' : 'Zveno';
+    const body = pending ? ('⏳ *' + String(text || '') + '*') : String(text || '');
+    renderMessage(body, 'director', agentName);
+    const node = chatContainer.lastElementChild;
+    return { remove: function () { try { if (node && node.parentNode) node.parentNode.removeChild(node); } catch (e) {} } };
+}
+/* РЕШЕНИЕ + слово Босса: поле «добавить своё» и кнопки «Начать работу» / «Отмена». */
+function buildDuetDecision(onStart, onCancel) {
+    _injectDuetLiveCss();
+    const box = document.createElement('div'); box.className = 'duet-decision';
+    const title = document.createElement('div'); title.className = 'duet-decision-title';
+    title.textContent = '⚡ РЕШЕНИЕ ГОТОВО — добавь своё, и Zveno начнёт работу';
+    box.appendChild(title);
+    const ta = document.createElement('textarea');
+    ta.className = 'duet-decision-input'; ta.rows = 3;
+    ta.placeholder = 'Добавь своё (необязательно): что учесть, что изменить, чего не делать…';
+    box.appendChild(ta);
+    const row = document.createElement('div'); row.className = 'duet-decision-row';
+    const go = document.createElement('button'); go.type = 'button'; go.className = 'duet-btn duet-btn-go'; go.textContent = '▶️ Начать работу';
+    const no = document.createElement('button'); no.type = 'button'; no.className = 'duet-btn duet-btn-no'; no.textContent = '✖ Отмена';
+    go.onclick = () => { const v = ta.value.trim(); go.disabled = true; no.disabled = true; ta.disabled = true; go.textContent = '⏳ Zveno работает…'; onStart(v); };
+    no.onclick = () => { go.disabled = true; no.disabled = true; ta.disabled = true; no.textContent = '⏹ Отменено'; onCancel(); };
+    row.appendChild(go); row.appendChild(no); box.appendChild(row);
+    return box;
+}
+/* ОДИН шаг дуэта: сервер отвечает обычным choices[0].message.content. */
+async function duetAskStep(step, question, talk, context, extra, messages, userKeys, signal) {
+    const res = await fetch(PROXY, {
+        method: 'POST', headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify({
+            duetStep: step,
+            duetQuestion: question || '',
+            duetTalk: talk || '',
+            duetContext: context || '',
+            duetExtra: extra || '',
+            messages: messages || [],
+            userKeys: userKeys || {},
+            isBoss: true
+        }),
+        signal: signal
+    });
+    const data = await res.json();
+    if (!res.ok || !data || !data.choices || !data.choices[0]) {
+        throw new Error((data && data.error) || ('Ошибка сервера: ' + res.status));
+    }
+    return String(data.choices[0].message.content || '').trim();
+}
+/* ПОЛНЫЙ ЖИВОЙ ДУЭТ: шаги 1–7 в чат → пауза на слово Босса → шаг 8 (работа). */
+async function runDuetLive(question, messages, userKeys, signal) {
+    const live = createDuetLiveBlock();
+    const talk = [];
+    const talkText = () => talk.map(l => (l.who === 'zveno' ? '🅰️ Zveno' : '🟣 GigaChat') + ': ' + l.text).join('\n');
+    /* ⚡ ОБЩИЙ КОНТЕКСТ: собираем ОДИН раз на весь дуэт и шлём в каждый шаг. */
+    const sharedCtx = buildSharedContext(question, messages);
+    let failed = 0;
+
+    for (let step = 1; step <= 7; step++) {
+        const meta = DUET_STEP_META[step];
+        const pending = addDuetLiveLine(live.box, meta.who, meta.name + ' — ' + meta.title + '…', true);
+        try {
+            const txt = await duetAskStep(step, question, talkText(), sharedCtx, '', messages, userKeys, signal);
+            pending.remove();
+            addDuetLiveLine(live.box, meta.who, txt);
+            talk.push({ who: meta.who, text: txt });
+        } catch (e) {
+            pending.remove();
+            if (e && e.name === 'AbortError') throw e;
+            failed++;
+            addDuetLiveLine(live.box, meta.who, '⚠️ шаг не удался: ' + ((e && e.message) || e));
+        }
+    }
+
+    if (!talk.length) return { error: 'Дуэт: ни одна модель не ответила (' + failed + ' сбоев)' };
+
+    /* ПАУЗА: ждём слово Босса. Сторожа и секундомер молчат — это НЕ «агент завис». */
+    stopStallWatchdog(); stopTimerFreezeWatchdog(); stopHardWatchdog(); stopSendTimer();
+    if (sendBtn) { sendBtn.disabled = false; sendBtn.className = 'send-btn stop-active'; sendBtn.innerText = '⏸'; sendBtn.style.fontSize = ''; }
+
+    const decision = await new Promise((resolve) => {
+        duetDecisionResolver = resolve;
+        const box = buildDuetDecision(
+            (extra) => { duetDecisionResolver = null; resolve({ go: true, extra: extra }); },
+            () => { duetDecisionResolver = null; resolve({ go: false, extra: '' }); }
+        );
+        /* Блок РЕШЕНИЯ (поле + кнопки) идёт прямо в чат, а не в скрытый якорь. */
+        chatContainer.appendChild(box);
+        chatContainer.scrollTop = chatContainer.scrollHeight;
+    });
+
+    if (!decision.go) {
+        renderMessage('⚡ *[Дуэт: Босс отменил работу — Zveno не запускался.]*', 'director', 'Оркестратор');
+        return { error: 'Дуэт остановлен Боссом' };
+    }
+
+    // Босс дал слово — снова включаем секундомер и идём на финальный шаг.
+    if (sendBtn) { sendBtn.className = 'send-btn stop-active'; sendBtn.innerText = '0.0s'; sendBtn.style.fontSize = '12px'; }
+    startSendTimer();
+
+    const pendingFinal = addDuetLiveLine(live.box, 'zveno', '🅰️ Zveno — делает работу…', true);
+    let finalText = '';
+    try {
+        finalText = await duetAskStep(8, question, talkText(), sharedCtx, decision.extra, messages, userKeys, signal);
+    } catch (e) {
+        pendingFinal.remove();
+        if (e && e.name === 'AbortError') throw e;
+        return { error: 'Дуэт: финал не вышел — ' + ((e && e.message) || e) };
+    }
+    pendingFinal.remove();
+    if (!finalText) return { error: 'Дуэт: финал пустой' };
+
+    addMessageToHistory(finalText, 'director', 'Оркестратор');
+    await new Promise(resolve => { typeMessage(finalText, 'director', 'Оркестратор', resolve); });
+    renderMessage(modelBadgeText('duet'), 'director', 'Оркестратор');
+
+    // Метка [ЭТАП N/M] — большая задача продолжается этапами, как в обычном режиме.
+    const stage = parseStageMarker(finalText);
+    if (typeof window.supStage === 'function') window.supStage(stage);
+    if (stage && typeof window.supAlive === 'function') window.supAlive();
+    if (stage && stageKicks < STAGE_MAX_KICKS) {
+        stageKicks++;
+        renderMessage(`🧩 *[Система: этап ${stage.cur}/${stage.total} закрыт. Авто-пинок — прошу продолжить этап ${stage.cur + 1}.]*`, 'director', 'Оркестратор');
+        const nextStageText = `продолжи этап ${stage.cur + 1} из ${stage.total}`;
+        renderMessage(nextStageText, 'boss'); addMessageToHistory(nextStageText, 'boss');
+        if (typeof supResume === 'function') supResume('arch');
+        setTimeout(() => sendMessage(nextStageText, true), 900);
+    }
+    return { final: finalText };
 }
 
 async function manualDeploy(file, code) {
@@ -743,19 +1485,25 @@ function addDeployButton(container, text) {
 }
 
 function renderMessage(text, sender, agentName = 'Оркестратор', file = null) {
+    if (window.HackTerminal && window.HackTerminal.isActive && window.HackTerminal.isActive()) {
+        window.HackTerminal.feed(text);
+        text = window.HackTerminal.chatOnly(text);
+    }
     const div = document.createElement('div'); div.className = 'chat-msg msg-' + sender;
     const shareBtn = document.createElement('button'); shareBtn.className = 'share-btn'; shareBtn.innerText = '📤'; shareBtn.onclick = () => shareMessage(text); div.appendChild(shareBtn);
     if (sender === 'director') {
-        const speakBtn = document.createElement('button'); speakBtn.className = 'share-btn'; speakBtn.style.right = '35px'; speakBtn.innerText = '🔊'; speakBtn.onclick = () => speakText(text, agentName); div.appendChild(speakBtn);
+        const speakBtn = document.createElement('button'); speakBtn.className = 'share-btn'; speakBtn.style.right = '35px'; speakBtn.innerText = '🔊'; speakBtn.onclick = () => (typeof speakNow === 'function' ? speakNow(text, agentName) : speakText(text, agentName)); div.appendChild(speakBtn);
         const header = document.createElement('div'); header.className = 'msg-name'; header.innerHTML = `<span class="msg-avatar">${AGENT_ICONS[agentName] || '🤖'}</span> ${agentName}`; header.onclick = () => speakText(text, agentName); div.appendChild(header);
     }
     if (sender === 'boss' && file) div.appendChild(buildFileChip(file, false));
-    const wcParsed = extractWeatherCards(text);
+    const dtParsed = extractDuetThoughts(text);
+    const wcParsed = extractWeatherCards(dtParsed.cleanText);
     if (wcParsed.cards.length) div.classList.add('has-weather');
     const contentDiv = document.createElement('div'); const { cleanText, dangerBadges } = processDangerTags(wcParsed.cleanText);
     try { contentDiv.innerHTML = marked.parse(cleanText); contentDiv.querySelectorAll('a').forEach(a => a.target = '_blank'); enhanceMediaInMessage(contentDiv); } catch(e) { contentDiv.innerText = cleanText; }
     if (dangerBadges) contentDiv.innerHTML += dangerBadges;
     stripDuplicateWeatherWidget(contentDiv, wcParsed.cards.length > 0);
+    renderDuetThoughts(div, dtParsed.thoughts);
     if (cleanText || dangerBadges) div.appendChild(contentDiv);
     wcParsed.cards.forEach(cd => div.appendChild(buildWeatherCard(cd)));
     chatContainer.appendChild(div); chatContainer.scrollTop = chatContainer.scrollHeight;
@@ -764,13 +1512,19 @@ function renderMessage(text, sender, agentName = 'Оркестратор', file 
 function typeMessage(fullText, sender, agentName, onComplete) {
     // НАДЗИРАТЕЛЬ: агент печатает ответ — он жив, передавать задачу некому.
     if (typeof window.supNoteActivity === 'function') window.supNoteActivity();
+    // 🎮 РЕЖИМ ХАКЕРА: дублируем команды/ответы системы в терминал.
+    if (window.HackTerminal && window.HackTerminal.isActive && window.HackTerminal.isActive()) {
+        window.HackTerminal.feed(fullText);
+        fullText = window.HackTerminal.chatOnly(fullText);
+    }
     const div = document.createElement('div'); div.className = 'chat-msg msg-' + sender;
     const shareBtn = document.createElement('button'); shareBtn.className = 'share-btn'; shareBtn.innerText = '📤'; shareBtn.onclick = () => shareMessage(fullText); div.appendChild(shareBtn);
     if (sender === 'director') {
-        const speakBtn = document.createElement('button'); speakBtn.className = 'share-btn'; speakBtn.style.right = '35px'; speakBtn.innerText = '🔊'; speakBtn.onclick = () => speakText(fullText, agentName); div.appendChild(speakBtn);
+        const speakBtn = document.createElement('button'); speakBtn.className = 'share-btn'; speakBtn.style.right = '35px'; speakBtn.innerText = '🔊'; speakBtn.onclick = () => (typeof speakNow === 'function' ? speakNow(fullText, agentName) : speakText(fullText, agentName)); div.appendChild(speakBtn);
         const header = document.createElement('div'); header.className = 'msg-name'; header.innerHTML = `<span class="msg-avatar">${AGENT_ICONS[agentName] || '🤖'}</span> ${agentName}`; div.appendChild(header);
     }
-    const wcParsed = extractWeatherCards(fullText);
+    const dtParsed = extractDuetThoughts(fullText);
+    const wcParsed = extractWeatherCards(dtParsed.cleanText);
     const weatherCards = wcParsed.cards;
     if (weatherCards.length) div.classList.add('has-weather');
     const contentDiv = document.createElement('div'); div.appendChild(contentDiv); chatContainer.appendChild(div);
@@ -782,6 +1536,7 @@ function typeMessage(fullText, sender, agentName, onComplete) {
         try { contentDiv.innerHTML = marked.parse(cleanText); contentDiv.querySelectorAll('a').forEach(a => a.target = '_blank'); enhanceMediaInMessage(contentDiv); } catch(e) { contentDiv.innerText = cleanText; }
         if (dangerBadges) contentDiv.innerHTML += dangerBadges;
         stripDuplicateWeatherWidget(contentDiv, weatherCards.length > 0);
+        renderDuetThoughts(div, dtParsed.thoughts);
         weatherCards.forEach(cd => div.appendChild(buildWeatherCard(cd)));
         chatContainer.scrollTop = chatContainer.scrollHeight;
         if (typeof isVoiceEnabled !== 'undefined' && isVoiceEnabled && sender === 'director' && !isSystemNotice(cleanText)) speakText(cleanText, agentName);
@@ -805,6 +1560,7 @@ function typeMessage(fullText, sender, agentName, onComplete) {
             try { contentDiv.innerHTML = marked.parse(cleanText); contentDiv.querySelectorAll('a').forEach(a => a.target = '_blank'); enhanceMediaInMessage(contentDiv); } catch(e) { contentDiv.innerText = cleanText; }
             if (dangerBadges) contentDiv.innerHTML += dangerBadges;
             stripDuplicateWeatherWidget(contentDiv, weatherCards.length > 0);
+            renderDuetThoughts(div, dtParsed.thoughts);
             weatherCards.forEach(cd => div.appendChild(buildWeatherCard(cd)));
             if (typeof isVoiceEnabled !== 'undefined' && isVoiceEnabled && sender === 'director' && !isSystemNotice(cleanText)) speakText(cleanText, agentName);
             if (onComplete) onComplete();
@@ -955,6 +1711,7 @@ function startStallWatchdog() {
     stallStartCount = countDirectorMsgs();
     stallLastLen = -1; stallLastChange = Date.now();
     const startedAt = Date.now();
+    const stallLimit = turnLimitMs();   // ⚡ в дуэте ждём вдвое дольше
     stallInterval = setInterval(() => {
         const now = Date.now();
         const newMsgs = countDirectorMsgs() - stallStartCount;
@@ -966,8 +1723,8 @@ function startStallWatchdog() {
         }
         // 2) Ответа в чате нет вообще — прошёл лимит кнопки (300 с). Задача уходит
         //    СЛЕДУЮЩЕМУ агенту, а не повторному пинку того же.
-        if (newMsgs === 0 && (now - startedAt) >= STALL_TIMEOUT_MS) {
-            handoffOrKick(`тишина ${Math.round(STALL_TIMEOUT_MS / 1000)} с`); return;
+        if (newMsgs === 0 && (now - startedAt) >= stallLimit) {
+            handoffOrKick(`тишина ${Math.round(stallLimit / 1000)} с`); return;
         }
         // 3) Запрос завершился, а ответа в чате так и нет — обрыв. Передаём сразу,
         //    не дожидаясь 300 с: так «оборвавшийся секундомер» больше не молчит.
@@ -1000,7 +1757,7 @@ function looksTruncated(t) {
 }
 
 /* --- ДЕТЕКТ ФРАЗЫ «СЛИШКОМ МНОГО ШАГОВ» ---
-   Сервер обрывает работу, когда модель 20 раз подряд дёрнула инструменты
+   Сервер обрывает работу, когда модель 8 раз подряд дёрнула инструменты
    и не выдала финальный текст: «⚠️ Слишком много шагов. Задача прервана.».
    Это такой же обрыв, как тишина или оборванный ответ, — только текстом.
    Раньше на эту фразу пинка не было, и задача молча умирала. */
@@ -1101,16 +1858,10 @@ async function checkServerBuild() {
             serverBuildMark = mark;            // отметили один раз — больше не дёргаем кнопку
             const btn = findRefreshBtn();
             if (btn) {
-                btn.classList.remove('needs-update');   // мигание убрано совсем
                 if (!btn.dataset.baseText) btn.dataset.baseText = btn.innerText;
                 btn.innerText = btn.dataset.baseText;   // текст кнопки не меняется
-                if (!btn.querySelector('.update-dot')) {
-                    _injectUpdateDotCss();
-                    const dot = document.createElement('span');
-                    dot.className = 'update-dot';
-                    dot.title = 'На сервере свежий код — можно обновить';
-                    btn.appendChild(dot);
-                }
+                btn.classList.add('needs-update');      // 🔥 бегущие огоньки по контуру
+                btn.title = 'На сервере свежий код — нажми, чтобы обновить';
             }
         }
     } catch (e) {}
@@ -1122,11 +1873,11 @@ function kickAI(agentName) {
     sendMessage(`[СИСТЕМНОЕ СООБЩЕНИЕ: Время вышло. Ты ОБЯЗАН выдать финальный ответ. КАТЕГОРИЧЕСКИ ЗАПРЕЩЕНО писать "подождите".]`, true);
 }
 
-/* --- ЖЁСТКИЙ СТОРОЖ 300 СЕКУНД (отдельный скрипт) ---
+/* --- ЖЁСТКИЙ СТОРОЖ 500 СЕКУНД (отдельный скрипт) ---
    Следит за кнопкой «Отправить» и общим временем ответа.
-   Прошло 300 с с момента отправки, а ответа в чате так и нет — пинок «продолжи».
+   Прошло 500 с с момента отправки, а ответа в чате так и нет — пинок «продолжи».
    Работает независимо от сторожа застывшего счётчика. */
-const HARD_TIMEOUT_MS = 300000;
+const HARD_TIMEOUT_MS = 500000;
 let hardWatchdog = null;
 let hardStartTime = 0;
 let hardStartCount = 0;
@@ -1140,18 +1891,18 @@ function startHardWatchdog() {
         if (answered) { stopHardWatchdog(); return; }
         if (Date.now() - hardStartTime >= HARD_TIMEOUT_MS) {
             stopHardWatchdog();
-            handoffOrKick('прошло 300 с, ответа нет');
+            handoffOrKick('прошло ' + Math.round(HARD_TIMEOUT_MS / 1000) + ' с, ответа нет');
         }
     }, 3000);
 }
 function stopHardWatchdog() { if (hardWatchdog) { clearInterval(hardWatchdog); hardWatchdog = null; } }
 
-/* --- ТАЙМЕР 303 СЕКУНДЫ, ВСТРОЕННЫЙ В КНОПКУ «ОТПРАВИТЬ» ---
-   Босс нажал «Отправить» → на кнопке бегут секунды. Ровно через 303 с,
+/* --- ТАЙМЕР 503 СЕКУНДЫ, ВСТРОЕННЫЙ В КНОПКУ «ОТПРАВИТЬ» ---
+   Босс нажал «Отправить» → на кнопке бегут секунды. Ровно через 503 с,
    если ответа в чате так и нет, скрипт САМ, от имени Босса, пишет
    «продолжи» и повторяет запрос. Один сторож на всё — без гонок таймеров.
    Ловит и обрыв: счётчик на кнопке замер или пропал, а ответа нет. */
-const BUTTON_TIMEOUT_MS = 303000;
+const BUTTON_TIMEOUT_MS = 503000;
 let buttonWatchdog = null;
 let buttonWatchStart = 0;
 let buttonWatchCount = 0;
@@ -1168,7 +1919,7 @@ function startButtonWatchdog() {
         const btnAlive = /\d/.test(btnText) || (sendBtn && sendBtn.classList.contains('stop-active'));
         if (!btnAlive && !isGenerating && !lastSendSuccess) { handoffOrKick('счётчик на кнопке оборвался, ответа нет'); return; }
         // Прошло 303 с — задача уходит следующему агенту.
-        if (Date.now() - buttonWatchStart >= BUTTON_TIMEOUT_MS) { handoffOrKick('на кнопке прошло 303 с, ответа нет'); return; }
+        if (Date.now() - buttonWatchStart >= BUTTON_TIMEOUT_MS) { handoffOrKick('на кнопке прошло 503 с, ответа нет'); return; }
     }, 1000);
 }
 function stopButtonWatchdog() { if (buttonWatchdog) { clearInterval(buttonWatchdog); buttonWatchdog = null; } }
@@ -1181,6 +1932,8 @@ function handleSendClick() {
         clearTimeout(typingTimer); // МГНОВЕННАЯ ОСТАНОВКА ПЕЧАТИ
         stopSendTimer();           // гасим секундомер на кнопке
         if (typeof supClear === 'function') supClear();   // Босс остановил сам — передавать некому
+        // ⚡ ДУЭТ: если ждём слово Босса — будим ожидание, иначе оно зависнет навсегда.
+        if (typeof duetDecisionResolver === 'function') { const _dr = duetDecisionResolver; duetDecisionResolver = null; _dr({ go: false, extra: '' }); }
         sendBtn.className = 'send-btn'; 
         sendBtn.innerText = '➤'; 
     }
@@ -1225,7 +1978,7 @@ function handleImageSelect(event) {
    подмешивается в контекст как текст. Так Архитектор «видит» чертёж.
    Плюс: главный запрос уходит БЕЗ картинки — иначе сервер снова
    уводит всё в зрение и отвечает описанием вместо решения задачи. */
-const VISION_PROMPT = 'Опиши это изображение максимально подробно и технически. Что за изделие или чертёж; сколько секций/створок; какая где открывается (глухая, поворотная, поворотно-откидная, откидная); где ручки и петли; какие размеры, цифры и надписи видны; как расположены элементы и линии. Только факты, списком, без вступлений и без вопросов.';
+const VISION_PROMPT = 'Ты — зрение Штаба. Опиши изображение дословно и без домыслов. Порядок: 1) ТИП — скриншот экрана / фото / чертёж / документ / график / иное; 2) ТЕКСТ — выпиши ВЕСЬ видимый текст ДОСЛОВНО, как написано (заголовки, кнопки, строки кода, подписи); 3) ЭЛЕМЕНТЫ — перечисли видимые блоки, кнопки, поля, картинки и их расположение. ЖЁСТКО: пиши только то, что реально видно на изображении; не додумывай и не дорисовывай; не упоминай объекты, которых нет на изображении; не переноси тему из переписки и прошлых задач; если что-то не видно или неразборчиво — пиши «не видно», не выдумывай; вопросов не задавай. Формат: коротко, списком.';
 async function describeAttachedImage(base64) {
     if (!base64) return null;
     if (!takeTurnCall()) return null;   // бюджет запросов на вопрос исчерпан — зрение не тратим
@@ -1236,7 +1989,7 @@ async function describeAttachedImage(base64) {
             method: 'POST', headers: { 'Content-Type': 'application/json' },
             body: JSON.stringify({
                 messages: [{ role: 'user', content: VISION_PROMPT }],
-                temperature: 0.2,
+                temperature: 0.1,
                 model: (typeof resolveAllowedModel === 'function') ? resolveAllowedModel(selectedAIModel) : selectedAIModel,
                 userKeys: vKeys, freeKey: vKeys.freeKey || '',
                 image: base64, isBoss: true
@@ -1375,8 +2128,8 @@ function validSearchMatch(text) {
    и приходит ошибка "maximum context length is 128000 tokens".
    Режем историю: системный промпт всегда на месте, дальше — только
    последние сообщения в пределах бюджета. */
-const MAX_HISTORY_CHARS = 60000;   // ~20k токенов текста: с запасом под ответ и инструменты
-const MAX_HISTORY_MSGS = 40;
+const MAX_HISTORY_CHARS = 400000;  // ~100k токенов: почти весь лимит модели (128k), с запасом под ответ и инструменты
+const MAX_HISTORY_MSGS = 200;
 
 function trimHistory(messages) {
     if (!Array.isArray(messages) || messages.length === 0) return messages;
@@ -1393,6 +2146,27 @@ function trimHistory(messages) {
     return systemMsg ? [systemMsg, ...kept] : kept;
 }
 
+/* --- 💸 ДЕНЬГИ НА КЛЮЧЕ КОНЧИЛИСЬ ---
+   Ключ вписан, канал включён, вопрос задан — а сервер вернул ошибку.
+   Раньше в чат летел сухой текст провайдера («insufficient_quota», «402»),
+   и Босс не понимал, что стряслось. Теперь такой ответ распознаём и пишем
+   по-человечески: на ключе кончились деньги. */
+const BALANCE_ERROR_RE = /(?:insufficient|no\s+credit|out\s+of\s+credit|credit\s+balance|not\s+enough|balance|quota|payment\s+required|billing|402|429|лимит|баланс|пополн|средств|оплат|деньг|закончил|исчерпан)/i;
+function isBalanceError(text) {
+    /* БЫЛ БАГ: при выбранном 🅰️ Zveno и вписанном ключе ЛЮБАЯ ошибка
+       (сеть, 500, таймаут, «пустой ответ») объявлялась «на ключе кончились
+       деньги». Теперь «деньги кончились» показываем ТОЛЬКО когда текст ошибки
+       реально про баланс/лимит/оплату — по регулярке. Остальные сбои идут
+       обычной ошибкой с ответом сервера как есть. */
+    return BALANCE_ERROR_RE.test(String(text || ''));
+}
+function balanceErrorMessage(raw) {
+    return '💸 **НА КЛЮЧЕ ЗАКОНЧИЛИСЬ ДЕНЬГИ.**\n\n' +
+        'Ключ вписан и канал включён, но провайдер отказал: баланс исчерпан или лимит запросов.\n' +
+        'Пополни счёт ключа — и я снова заработаю.\n\n' +
+        'Ответ сервера: ' + String(raw || '').trim();
+}
+
 async function sendMessage(overrideText = null, isKick = false) {
     if (isGenerating && !isKick) { 
         if (currentAbortController) currentAbortController.abort(); 
@@ -1400,7 +2174,16 @@ async function sendMessage(overrideText = null, isKick = false) {
         clearTimeout(typingTimer); 
         stopSendTimer();   // старый секундомер гасим сразу, не ждём нового старта
     }
-    const text = overrideText || chatInputEl.value.trim(); if (!text && !attachedFile) return;
+    const text = overrideText || chatInputEl.value.trim(); if (!text && !attachedFile && !attachedImageBase64) return;
+    /* --- ДУБЛЬ ОТПРАВКИ ГАСИМ ЗДЕСЬ (до чата и до модели) ---
+       Если тот же самый текст от Босса пришёл повторно в течение 4 секунд —
+       это эхо голосового ввода, а не новое сообщение. Выходим молча:
+       в чате остаётся ОДНО сообщение и уходит ОДИН запрос. */
+    if (!overrideText && !isKick && text) {
+        const sameText = (text === lastBossText) && (Date.now() - lastBossAt) < DUP_SEND_GUARD_MS;
+        lastBossText = text; lastBossAt = Date.now();
+        if (sameText) { chatInputEl.value = ''; chatInputEl.style.height = 'auto'; return; }
+    }
     if (!overrideText) resetSearchGuard(); // новый вопрос Босса = чистый лист для поиска
     if (!overrideText && !isKick) resetStallKicks(); // новый вопрос Босса = счётчик авто-пинков с нуля
     if (!overrideText && !isKick) resetStageKicks(); // новый вопрос Босса = этапы с нуля
@@ -1444,7 +2227,7 @@ async function sendMessage(overrideText = null, isKick = false) {
     // следующий вызов, и старый таймаут обрывал ЧУЖОЙ запрос. Теперь каждый
     // запрос абортится ровно своим контроллером через 330 с.
     const myCtrl = new AbortController(); currentAbortController = myCtrl;
-    const timeoutId = setTimeout(() => myCtrl.abort(), 330000); clearTimeout(watchdogTimer);
+    const timeoutId = setTimeout(() => myCtrl.abort(), turnLimitMs()); clearTimeout(watchdogTimer);   // ⚡ в дуэте предел вдвое больше
 
     try {
         let success = false; let aiText = ""; let lastError = ""; let usedModel = "";
@@ -1474,6 +2257,8 @@ async function sendMessage(overrideText = null, isKick = false) {
         // GigaChat работает на серверном ключе Сбера (GIGACHAT_KEY) — свои ключи
         // Боссу для него не нужны, поэтому запрос уходит даже при пустых полях.
         if (selectedAIModel === 'gigachat') hasAnyKeys = true;
+        // ⚡ ДУЭТ: оба канала работают на серверных ключах — свои поля не нужны.
+        if (typeof duetEnabled === 'function' && duetEnabled()) hasAnyKeys = true;
                 if (hasAnyKeys) {
             try {
                 let messagesToSend = allChats[currentChatId] ? [...allChats[currentChatId].messages] : [{role: "user", content: text}];
@@ -1519,17 +2304,27 @@ async function sendMessage(overrideText = null, isKick = false) {
                 if (typeof resolveAllowedModel === 'function') modelToUse = resolveAllowedModel(modelToUse);
                 // ЖЁСТКАЯ ГАРАНТИЯ: кнопка 🟣 GigaChat включена — на сервер уходит ИМЕННО "gigachat".
                 if (selectedAIModel === 'gigachat') modelToUse = 'gigachat';
+                /* ⚡ РЕЖИМ «ДУЭТ» — САМЫЙ ПОСЛЕДНИЙ ВЫБОР, ВЫШЕ ВСЕХ ГАРАНТИЙ.
+                   На сервер уходит model="duet": он сам гоняет цепочку из 8 шагов —
+                   Zveno (черновик) → GigaChat (супер-дизайн) → Zveno (уточнение) →
+                   GigaChat (мега-кодер 3D) → Zveno (сводка) → GigaChat (тест на ошибки) →
+                   Zveno (проверка замечаний) → Zveno (финал с инструментами).
+                   Промпт при этом БОЕВОЙ (SYSTEM_PROMPT) — черновик и финал пишет Zveno,
+                   а короткие промпты для шагов 1–7 сервер собирает сам. */
+                const duetTurn = (typeof duetEnabled === 'function') && duetEnabled();
+                if (duetTurn) modelToUse = 'duet';
                 // 🟣 GigaChat (Сбер) — корпоративная модель с жёсткими фильтрами: наш боевой промпт
                 // («сисадмин», «управляешь кодом», «Архитектор») её триггерит. Для неё — нейтральный текст.
                 // 🅰️ Zveno и остальные — боевой SYSTEM_PROMPT без изменений.
-                const isGigaChatTurn = String(modelToUse).indexOf('gigachat') !== -1;
-                /* --- ЖЁСТКАЯ ИЗОЛЯЦИЯ ПРОМПТОВ ПО МОДЕЛИ ---
-                   GigaChat (Сбер) — корпоративная модель с жёсткими фильтрами: ей уходит
-                   ТОЛЬКО нейтральный короткий промпт. Ни память о Боссе, ни инструкции
-                   агентов к нему НЕ подмешиваются — иначе снова сработают фильтры.
-                   Zveno и остальные — полный боевой SYSTEM_PROMPT без изменений. */
-                let finalPrompt = isGigaChatTurn ? NEUTRAL_PROMPT : SYSTEM_PROMPT;
-                if (!isGigaChatTurn) {
+                const isGigaChatTurn = !duetTurn && String(modelToUse).indexOf('gigachat') !== -1;
+                /* --- 🟣 GIGACHAT РАБОТАЕТ КАК АРХИТЕКТОР (приказ Босса) ---
+                   GigaChat больше НЕ получает нейтральный промпт: ему уходит ТОТ ЖЕ
+                   боевой SYSTEM_PROMPT, что и Zveno, вместе с памятью о Боссе и
+                   инструкциями агентов. Инструменты у него свои — формат Сбера
+                   (functions / function_call), сервер вызывает их сам.
+                   isGigaChatTurn оставлен для совместимости (в логике не участвует). */
+                let finalPrompt = SYSTEM_PROMPT;
+                {
                     if (bossMemory && bossMemory !== "Босс.") finalPrompt += `\n\nПАМЯТЬ О БОССЕ: ${bossMemory}`;
 
                     if (selectedAgents.length > 0) {
@@ -1568,6 +2363,38 @@ async function sendMessage(overrideText = null, isKick = false) {
                     lastError = 'Модель выключена кнопкой';
                     return;
                 }
+                /* ⚡ ДУЭТ: нужны ОБА канала. Один выключен — честный отказ, без подмены. */
+                if (modelToUse === 'duet' && (!architectEnabled() || !modelEnabled('gigachat'))) {
+                    renderMessage('⚡ *[Дуэт требует оба канала: включи 🅰️ Zveno и 🟣 GigaChat.]*', 'director', 'Оркестратор');
+                    lastError = 'Дуэт: один из каналов выключен';
+                    return;
+                }
+                /* ⚡ ДУЭТ — ЖИВОЙ ДИАЛОГ (приказ Босса): шаги идут ПО ОДНОМУ,
+                   каждая реплика сразу в чат, после шага 7 — РЕШЕНИЕ и слово Босса.
+                   Полный ответ с инструментами делает Zveno на шаге 8. */
+                if (modelToUse === 'duet') {
+                    /* Дуэт ИНТЕРАКТИВНЫЙ: Босс читает обсуждение и добавляет своё.
+                       Авто-аборт по 630 с здесь не нужен — иначе пауза на слово
+                       Босса убила бы финальный шаг. Остановить можно кнопкой ⏹. */
+                    clearTimeout(timeoutId);
+                    const dRes = await runDuetLive(text, trimHistory(messagesToSend), userKeys, myCtrl.signal);
+                    if (dRes && dRes.final) {
+                        lastSendSuccess = true; stallKicks = 0;
+                        try { localStorage.removeItem('shtabStallKicks'); localStorage.removeItem(kickGuardKey()); } catch (e) {}
+                        if (typeof window.supNoteActivity === 'function') window.supNoteActivity();
+                        if (typeof supAnswered === 'function') supAnswered('arch');
+                        playSound('receive');
+                        if (elAi) elAi.className = 'status-item online';
+                    } else {
+                        lastError = (dRes && dRes.error) || 'Дуэт остановлен';
+                        if (typeof supFailed === 'function') supFailed('arch', lastError);
+                        renderMessage('⚡ *[' + lastError + ']*', 'director', 'Оркестратор');
+                        if (elAi) elAi.className = 'status-item offline';
+                    }
+                    stopStallWatchdog(); stopButtonWatchdog(); stopTimerFreezeWatchdog(); stopHardWatchdog();
+                    clearTimeout(timeoutId);
+                    return;
+                }
                 usedModel = modelToUse;   // запоминаем, кто реально отвечает — покажем Боссу
 
                 let currentMessages = trimHistory(messagesToSend);
@@ -1580,7 +2407,7 @@ async function sendMessage(overrideText = null, isKick = false) {
                     currentMessages = trimHistory(currentMessages);
                     const response = await fetch(PROXY, { 
                         method: "POST", headers: { "Content-Type": "application/json" },
-                        body: JSON.stringify({ messages: currentMessages, temperature: 0.7, model: modelToUse, userKeys: userKeys, freeKey: userKeys.freeKey || '', image: visionBridgeUsed ? null : attachedImageBase64, isBoss: true }),
+                        body: JSON.stringify({ messages: currentMessages, temperature: 0.7, model: modelToUse, userKeys: userKeys, freeKey: userKeys.freeKey || '', image: visionBridgeUsed ? null : attachedImageBase64, isBoss: true, isHackerMode: !!(window.HackTerminal && window.HackTerminal.isActive && window.HackTerminal.isActive()) }),
                         signal: currentAbortController.signal
                     });
                     
@@ -1768,7 +2595,13 @@ async function sendMessage(overrideText = null, isKick = false) {
         } else {
             // НАДЗИРАТЕЛЬ: Архитектор сорвался — помечаем сбой в журнале.
             if (typeof supFailed === 'function') supFailed('arch', lastError || 'сбой');
-            renderMessage(`❌ **Ошибка AI:**\n${lastError}`, 'director', 'Оркестратор');
+            /* 💸 Ключ вписан, канал включён, вопрос задан — а сервер отказал
+               по деньгам. Пишем Боссу по-человечески, а не сухой код. */
+            if (isBalanceError(lastError)) {
+                renderMessage(balanceErrorMessage(lastError), 'director', 'Оркестратор');
+            } else {
+                renderMessage(`❌ **Ошибка AI:**\n${lastError}`, 'director', 'Оркестратор');
+            }
             if (elAi) elAi.className = 'status-item offline'; if (typeof updateAgentStatus === 'function') updateAgentStatus(activeAgent, 'error');
         }
     } finally {
@@ -1882,13 +2715,30 @@ function init() {
     renderChatList(); 
     const btnVoice = document.getElementById('btnVoiceToggle');
     if (btnVoice && typeof isVoiceEnabled !== 'undefined') {
-        if (isVoiceEnabled) { btnVoice.innerText = '🗣️ Озвучка: ВКЛ'; btnVoice.classList.add('active'); }
-        else { btnVoice.innerText = '🗣️ Озвучка: ВЫКЛ'; btnVoice.classList.remove('active'); }
+        // mode-on держит кнопку ВИДНОЙ в свёрнутой панели режимов —
+        // Босс сразу видит, включена озвучка или нет.
+        if (isVoiceEnabled) { btnVoice.innerText = '🗣️ Озвучка: ВКЛ'; btnVoice.classList.add('active', 'mode-on'); }
+        else { btnVoice.innerText = '🗣️ Озвучка: ВЫКЛ'; btnVoice.classList.remove('active', 'mode-on'); }
     }
     if (chatInputEl) {
         chatInputEl.addEventListener('input', function() { this.style.height = 'auto'; this.style.height = (this.scrollHeight) + 'px'; if(this.value === '') this.style.height = 'auto'; });
+        /* --- ENTER НА КЛАВИАТУРЕ = ОТПРАВКА (приказ Босса) ---
+           На ПК Enter отправляет сообщение, Shift+Enter — перенос строки.
+           На телефоне (тач) поведение прежнее: Enter = новая строка, отправка кнопкой ➤. */
+        chatInputEl.addEventListener('keydown', function(e) {
+            if (e.key !== 'Enter') return;
+            if (e.shiftKey || e.ctrlKey || e.altKey || e.metaKey) return;   // Shift+Enter — перенос строки
+            if (e.isComposing) return;                                      // идёт ввод иероглифов — не мешаем
+            const _touch = ('ontouchstart' in window) || (navigator.maxTouchPoints > 0 && /Android|iPhone|iPad|iPod|Mobile/i.test(navigator.userAgent));
+            if (_touch) return;                                             // на телефоне Enter = новая строка
+            e.preventDefault();
+            if (isGenerating) return;                                       // идёт ответ — не дублируем
+            sendMessage();
+        });
     }
     if (typeof applyGigaChatButton === 'function') applyGigaChatButton();   // кнопка 🟣 GigaChat показывает сохранённый выбор
+    /* ⚡ ДУЭТ УДАЛЁН — кнопки и её состояния в панели режимов больше нет */
+    if (typeof ensureVisionButton === 'function') ensureVisionButton();     // 👁 кнопка «Зрение» — проверка картинок
     if (typeof applyArchitectButton === 'function') applyArchitectButton(); // 🅰️ Архитектор: своя кнопка, своё состояние
     // Страховка: выбрана ZVENO, а Архитектор выключен — уходим на разрешённую модель.
     if (typeof architectEnabled === 'function' && !architectEnabled() && selectedAIModel === 'zveno') {

@@ -48,6 +48,166 @@
         .safe-key.clear { background: #662222; color: #ff8888; }
         #fab-overlay { display: none; position: fixed; top: 0; left: 0; width: 100%; height: 100%; z-index: 99998; }
         #fab-overlay.open { display: block; }
+
+        /* === ПРЕВЬЮ «ЧТО УМЕЕТ ШТАБ» — ВИДЕО-ИНСТРУКЦИЯ ПОСЛЕ ЗАСТАВКИ ===
+           Босс: «хочу, чтобы как видео выглядело, типа инструкции».
+           Поэтому это не карусель карточек, а ПЛЕЕР: сегментный таймлайн,
+           сцены с анимацией, авто-прокрутка, «озвучка»-субтитры и кнопки
+           ⏮ ⏸ ⏭ + счётчик времени. */
+        #features-preview { position: fixed; inset: 0; z-index: 9999998; background: radial-gradient(circle at 50% 14%, #0d1b22 0%, #050505 74%); display: none; flex-direction: column; justify-content: center; align-items: center; overflow: hidden; opacity: 0; transition: opacity 0.5s ease; }
+        #features-preview.show { display: flex; opacity: 1; }
+        #preview-canvas { position: absolute; inset: 0; width: 100%; height: 100%; z-index: 0; opacity: 0.16; }
+        .pv-player { position: relative; z-index: 1; width: 100%; max-width: 460px; height: 100%; display: flex; flex-direction: column; padding: 14px 16px; box-sizing: border-box; }
+        .pv-top { display: flex; align-items: center; gap: 10px; margin-bottom: 10px; }
+        .pv-badge { font-size: 10px; letter-spacing: 1.5px; color: #00e5ff; border: 1px solid rgba(0,229,255,0.4); border-radius: 20px; padding: 3px 10px; }
+        .pv-rec { display: inline-flex; align-items: center; gap: 5px; font-size: 10px; color: #ff6688; letter-spacing: 1px; }
+        .pv-rec .rec-dot { width: 7px; height: 7px; border-radius: 50%; background: #ff0055; animation: pvRec 1.2s infinite; }
+        @keyframes pvRec { 0%, 100% { opacity: 1; } 50% { opacity: 0.25; } }
+        .pv-skip { margin-left: auto; color: #8b98a5; font-size: 12px; cursor: pointer; border: 1px solid #333; border-radius: 20px; padding: 5px 12px; background: rgba(20,20,20,0.8); }
+        .pv-timeline { display: flex; gap: 5px; margin-bottom: 14px; }
+        .pv-seg { flex: 1; height: 4px; background: #1c2a30; border-radius: 3px; overflow: hidden; }
+        .pv-seg i { display: block; height: 100%; width: 0%; background: #00e5ff; box-shadow: 0 0 8px #00e5ff; }
+        .pv-stage { flex: 1; display: flex; flex-direction: column; justify-content: center; align-items: center; text-align: center; padding: 6px; min-height: 0; }
+        .pv-scene { display: none; flex-direction: column; align-items: center; }
+        .pv-scene.on { display: flex; animation: pvIn 0.5s ease; }
+        @keyframes pvIn { from { opacity: 0; transform: translateY(18px) scale(0.96); } to { opacity: 1; transform: none; } }
+        .pv-icon { font-size: 68px; filter: drop-shadow(0 0 18px rgba(0,229,255,0.45)); animation: pvFloat 3s infinite ease-in-out; }
+        @keyframes pvFloat { 0%, 100% { transform: translateY(0); } 50% { transform: translateY(-12px); } }
+        .pv-name { color: #00e5ff; font-size: 22px; font-weight: bold; letter-spacing: 2px; margin: 14px 0 10px; text-shadow: 0 0 14px rgba(0,229,255,0.5); }
+        .pv-text { color: #cfd8dc; font-size: 14px; line-height: 1.6; max-width: 340px; }
+        .pv-tag { margin-top: 14px; font-size: 10px; color: #00ff88; border: 1px solid rgba(0,255,136,0.35); border-radius: 20px; padding: 3px 12px; letter-spacing: 1.5px; }
+        .pv-caption { margin-top: 12px; min-height: 36px; background: rgba(0,0,0,0.55); border-left: 3px solid #00e5ff; border-radius: 6px; padding: 8px 12px; color: #9fd8e6; font-size: 12px; line-height: 1.45; text-align: left; font-family: monospace; }
+        .pv-controls { display: flex; align-items: center; justify-content: center; gap: 18px; margin-top: 14px; }
+        .pv-btn { background: rgba(0,229,255,0.12); border: 1px solid rgba(0,229,255,0.45); color: #00e5ff; border-radius: 50%; width: 46px; height: 46px; font-size: 18px; cursor: pointer; display: flex; align-items: center; justify-content: center; }
+        .pv-btn.main { width: 58px; height: 58px; font-size: 22px; background: linear-gradient(135deg, #00e5ff, #00ff88); color: #001014; border: none; box-shadow: 0 0 22px rgba(0,229,255,0.5); }
+        .pv-btn:active { transform: scale(0.94); }
+        .pv-time { color: #8b98a5; font-size: 12px; font-family: monospace; letter-spacing: 1px; text-align: center; margin-top: 8px; }
+        .pv-enter { align-self: center; margin-top: 14px; background: linear-gradient(90deg, #00e5ff, #00ff88); color: #001014; border: none; border-radius: 30px; padding: 13px 36px; font-size: 14px; font-weight: bold; letter-spacing: 2px; cursor: pointer; box-shadow: 0 0 24px rgba(0,229,255,0.5); }
+        .pv-enter:active { transform: scale(0.96); }
+
+        /* --- АПГРЕЙД ИНСТРУКЦИИ: «киношный» вид ---
+           Добавлено поверх старого плеера, старые правила не тронуты:
+           световые орбы + зерно плёнки + виньетка (живой фон),
+           вращающееся кольцо вокруг иконки, 3D-влёт сцены, блик по таймлайну,
+           курсор-каретка в субтитре, счётчик сцен и пульс кнопок. */
+        .pv-orb { position: absolute; border-radius: 50%; filter: blur(60px); opacity: 0.32; z-index: 0; pointer-events: none; }
+        .pv-orb.a { width: 260px; height: 260px; background: #00e5ff; top: -70px; left: -80px; animation: pvOrbA 14s infinite ease-in-out; }
+        .pv-orb.b { width: 230px; height: 230px; background: #7B61FF; bottom: -80px; right: -70px; animation: pvOrbB 17s infinite ease-in-out; }
+        .pv-orb.c { width: 190px; height: 190px; background: #00ff88; bottom: 28%; left: -90px; animation: pvOrbA 21s infinite ease-in-out reverse; }
+        @keyframes pvOrbA { 0%, 100% { transform: translate(0, 0) scale(1); } 50% { transform: translate(60px, 50px) scale(1.18); } }
+        @keyframes pvOrbB { 0%, 100% { transform: translate(0, 0) scale(1.1); } 50% { transform: translate(-70px, -40px) scale(0.9); } }
+        .pv-grain { position: absolute; inset: 0; z-index: 2; pointer-events: none; opacity: 0.045; background-image: repeating-linear-gradient(0deg, #fff 0 1px, transparent 1px 3px); animation: pvGrain 0.6s steps(2) infinite; }
+        @keyframes pvGrain { from { transform: translateY(0); } to { transform: translateY(3px); } }
+        .pv-vignette { position: absolute; inset: 0; z-index: 2; pointer-events: none; box-shadow: inset 0 0 150px 40px rgba(0,0,0,0.85); }
+        .pv-player { z-index: 3; }
+        .pv-count { font: 11px monospace; color: #8b98a5; letter-spacing: 1px; }
+        .pv-skip { transition: 0.2s; }
+        .pv-skip:hover { color: #fff; border-color: #ff0055; }
+        .pv-seg i { background: linear-gradient(90deg, #00e5ff, #00ff88); position: relative; }
+        .pv-seg i::after { content: ''; position: absolute; inset: 0; background: linear-gradient(90deg, transparent, rgba(255,255,255,0.75), transparent); animation: pvShine 1.4s infinite; }
+        @keyframes pvShine { from { transform: translateX(-100%); } to { transform: translateX(100%); } }
+        .pv-stage { perspective: 900px; }
+        .pv-scene.on { animation: pvIn 0.7s cubic-bezier(0.2, 0.9, 0.25, 1); }
+        @keyframes pvIn { from { opacity: 0; transform: translateY(26px) rotateX(14deg) scale(0.9); filter: blur(6px); } to { opacity: 1; transform: none; filter: blur(0); } }
+        .pv-ring { position: relative; width: 132px; height: 132px; display: flex; align-items: center; justify-content: center; }
+        .pv-ring::before { content: ''; position: absolute; inset: 0; border-radius: 50%; background: conic-gradient(from 0deg, transparent, var(--pv-accent, #00e5ff), transparent 65%); animation: pvSpin 3.4s linear infinite; opacity: 0.85; }
+        .pv-ring::after { content: ''; position: absolute; inset: 7px; border-radius: 50%; background: #050505; }
+        @keyframes pvSpin { to { transform: rotate(360deg); } }
+        .pv-icon { position: relative; z-index: 1; font-size: 58px; filter: drop-shadow(0 0 20px var(--pv-accent, #00e5ff)); }
+        .pv-name { color: var(--pv-accent, #00e5ff); text-shadow: 0 0 18px var(--pv-accent, #00e5ff); }
+        .pv-tag { animation: pvTag 2s infinite; }
+        @keyframes pvTag { 0%, 100% { box-shadow: 0 0 0 rgba(0,255,136,0); } 50% { box-shadow: 0 0 14px rgba(0,255,136,0.5); } }
+        .pv-caption { min-height: 40px; background: rgba(0,0,0,0.6); border-left-color: var(--pv-accent, #00e5ff); }
+        .pv-caret { display: inline-block; width: 7px; height: 12px; background: var(--pv-accent, #00e5ff); margin-left: 2px; vertical-align: -1px; animation: pvCaret 0.9s steps(2) infinite; }
+        @keyframes pvCaret { 0%, 100% { opacity: 1; } 50% { opacity: 0; } }
+        .pv-btn { transition: 0.2s; }
+        .pv-btn:hover { background: rgba(0,229,255,0.25); }
+        .pv-btn.main { width: 60px; height: 60px; animation: pvPulse 2.4s infinite; }
+        @keyframes pvPulse { 0%, 100% { box-shadow: 0 0 18px rgba(0,229,255,0.45); } 50% { box-shadow: 0 0 34px rgba(0,255,136,0.7); } }
+        .pv-enter.pulse { animation: pvEnterPulse 1.6s infinite; }
+        @keyframes pvEnterPulse { 0%, 100% { transform: scale(1); box-shadow: 0 0 20px rgba(0,229,255,0.45); } 50% { transform: scale(1.05); box-shadow: 0 0 40px rgba(0,255,136,0.8); } }
+
+        /* === ИНСТРУКЦИЯ 2.0 «КИНОЗАЛ» ===
+           Босс: «переделай по эффектнее, покрасивее». Добавлено ПОВЕРХ 1-й версии,
+           старые правила не тронуты: киношные полосы, отсчёт плёнки 3-2-1,
+           кинетический заголовок, призрачный номер главы, эквалайзер,
+           кольцо прогресса на кнопке, неоновая рамка, скан-строка и вспышка. */
+        .pv-player { border-radius: 20px; box-shadow: 0 0 0 1px rgba(0,229,255,0.16), 0 0 70px rgba(0,229,255,0.12); }
+        .pv-scan { position: absolute; left: 0; right: 0; height: 90px; z-index: 1; pointer-events: none; background: linear-gradient(180deg, transparent, rgba(0,229,255,0.07), transparent); animation: pvScan 5.5s linear infinite; }
+        @keyframes pvScan { from { top: -90px; } to { top: 100%; } }
+        .pv-flash { position: absolute; inset: 0; z-index: 5; pointer-events: none; background: #fff; opacity: 0; }
+        .pv-flash.go { animation: pvFlash 0.4s ease; }
+        @keyframes pvFlash { 0% { opacity: 0.2; } 100% { opacity: 0; } }
+        .pv-bar { position: absolute; left: 0; right: 0; height: 0; background: #000; z-index: 6; pointer-events: none; transition: height 0.9s cubic-bezier(0.2,0.9,0.25,1); }
+        .pv-bar.top { top: 0; }
+        .pv-bar.bot { bottom: 0; }
+        #features-preview.show .pv-bar { height: 24px; }
+
+        .pv-leader { position: absolute; inset: 0; z-index: 7; display: none; align-items: center; justify-content: center; background: #050505; }
+        .pv-leader.off { animation: pvLeaderOut 0.6s forwards; }
+        @keyframes pvLeaderOut { to { opacity: 0; visibility: hidden; } }
+        .pv-leader-sweep { position: absolute; width: 300px; height: 300px; border-radius: 50%; border: 1px solid rgba(0,229,255,0.3); }
+        .pv-leader-sweep::after { content: ''; position: absolute; inset: -1px; border-radius: 50%; background: conic-gradient(from 0deg, transparent 0 78%, rgba(0,229,255,0.9) 100%); animation: pvSpin 1s linear infinite; }
+        .pv-leader-num { position: relative; font: bold 118px monospace; color: #00e5ff; text-shadow: 0 0 44px #00e5ff; animation: pvNumPop 0.7s ease; }
+        @keyframes pvNumPop { 0% { transform: scale(2.4); opacity: 0; } 45% { transform: scale(1); opacity: 1; } 100% { transform: scale(0.72); opacity: 0; } }
+
+        .pv-scene { position: relative; isolation: isolate; }
+        .pv-ghost { position: absolute; top: -50px; z-index: -1; font: 900 168px monospace; letter-spacing: -6px; color: rgba(255,255,255,0.035); pointer-events: none; }
+        .pv-scene.on .pv-ghost { animation: pvGhost 0.9s ease; }
+        @keyframes pvGhost { from { opacity: 0; transform: scale(1.4); } to { opacity: 1; transform: none; } }
+        .pv-scene.on .pv-name span { display: inline-block; animation: pvLetter 0.55s backwards cubic-bezier(0.2,0.9,0.25,1); }
+        @keyframes pvLetter { from { opacity: 0; transform: translateY(-20px) rotateX(70deg); filter: blur(5px); } to { opacity: 1; transform: none; filter: blur(0); } }
+
+        .pv-viz { display: flex; align-items: flex-end; justify-content: center; gap: 3px; height: 24px; margin-top: 10px; }
+        .pv-viz i { width: 3px; height: 22%; border-radius: 2px; background: linear-gradient(180deg, #00e5ff, #00ff88); animation: pvViz 0.9s infinite ease-in-out; }
+        .pv-viz.paused i { animation-play-state: paused; }
+        @keyframes pvViz { 0%, 100% { height: 18%; opacity: 0.5; } 50% { height: 100%; opacity: 1; } }
+
+        .pv-btn.main { position: relative; }
+        .pv-ring-prog { position: absolute; inset: -7px; width: calc(100% + 14px); height: calc(100% + 14px); pointer-events: none; }
+        .pv-ring-prog circle { transition: stroke-dashoffset 0.12s linear; }
+
+        /* === ИНСТРУКЦИЯ 3.0 «ГОЛОГРАММА» ===
+           Босс: «переделай поэффектней, покрасивее». Добавлено ПОВЕРХ версии 2.0,
+           старые правила не тронуты. Новое: голографический пол в перспективе
+           (сетка бесконечно бежит вниз), вращающиеся лучи света за иконкой,
+           искры-частицы поднимаются вверх, название главы рядом с таймкодом,
+           неоновая обводка таймлайна и лёгкая встряска плеера при склейке сцены. */
+        .pv-floor { position: absolute; left: -25%; right: -25%; bottom: -8%; height: 48%; z-index: 0; pointer-events: none; opacity: 0.5;
+            background-image: linear-gradient(rgba(0,229,255,0.25) 1px, transparent 1px), linear-gradient(90deg, rgba(0,229,255,0.25) 1px, transparent 1px);
+            background-size: 46px 34px;
+            transform: perspective(300px) rotateX(66deg); transform-origin: bottom center;
+            animation: pvFloor 3.4s linear infinite;
+            -webkit-mask-image: linear-gradient(transparent, #000 45%); mask-image: linear-gradient(transparent, #000 45%); }
+        @keyframes pvFloor { from { background-position: 0 0; } to { background-position: 0 34px; } }
+        .pv-rays { position: absolute; top: 50%; left: 50%; width: 360px; height: 360px; margin: -180px 0 0 -180px; z-index: 0; pointer-events: none; opacity: 0.16;
+            background: conic-gradient(from 0deg, transparent 0 6%, var(--pv-accent, #00e5ff) 7% 8%, transparent 9% 20%, var(--pv-accent, #00e5ff) 21% 22%, transparent 23% 38%, var(--pv-accent, #00e5ff) 39% 40%, transparent 41% 58%, var(--pv-accent, #00e5ff) 59% 60%, transparent 61% 78%, var(--pv-accent, #00e5ff) 79% 80%, transparent 81%);
+            filter: blur(1px); animation: pvRays 26s linear infinite;
+            -webkit-mask-image: radial-gradient(circle, #000 0 26%, transparent 70%); mask-image: radial-gradient(circle, #000 0 26%, transparent 70%); }
+        @keyframes pvRays { to { transform: rotate(360deg); } }
+        .pv-sparks { position: absolute; inset: 0; z-index: 1; pointer-events: none; overflow: hidden; }
+        .pv-sparks i { position: absolute; bottom: -12px; border-radius: 50%; background: var(--pv-accent, #00e5ff); box-shadow: 0 0 10px var(--pv-accent, #00e5ff); opacity: 0; animation: pvSpark linear infinite; }
+        @keyframes pvSpark { 0% { opacity: 0; transform: translateY(0) scale(0.6); } 12% { opacity: 0.9; } 85% { opacity: 0.5; } 100% { opacity: 0; transform: translateY(-80vh) scale(1.15); } }
+        .pv-timeline { padding: 3px; border-radius: 6px; background: rgba(0,229,255,0.06); box-shadow: inset 0 0 12px rgba(0,229,255,0.12); }
+        .pv-player { background: radial-gradient(circle at 50% 0%, rgba(0,229,255,0.05), transparent 62%); }
+        .pv-player.shake { animation: pvShake 0.4s ease; }
+        @keyframes pvShake { 0%, 100% { transform: translateX(0); } 25% { transform: translateX(-4px); } 75% { transform: translateX(4px); } }
+
+        /* === ИНСТРУКЦИЯ 6.0 «ПЕРЕЛИСТЫВАНИЕ + САУНДТРЕК» ===
+           Босс: «смена кадров чтобы была перелистыванием» и «подгрузи эпичную музыку».
+           Добавлено ПОВЕРХ версии 5.0, старые правила не тронуты. Новое:
+           сцены листаются как страницы книги (3D-разворот + уезд в сторону),
+           поверх летит световая полоса-перелистывание, кнопка 🎵 включает
+           эпичный саундтрек (Web Audio — трек синтезируется в браузере, файл не нужен). */
+        .pv-stage.flip-next { animation: pvFlipNext 0.75s cubic-bezier(0.2, 0.9, 0.25, 1); }
+        @keyframes pvFlipNext { from { opacity: 0; transform: perspective(1000px) rotateY(-38deg) translateX(70px) scale(0.92); filter: blur(7px); } to { opacity: 1; transform: none; filter: blur(0); } }
+        .pv-stage.flip-prev { animation: pvFlipPrev 0.75s cubic-bezier(0.2, 0.9, 0.25, 1); }
+        @keyframes pvFlipPrev { from { opacity: 0; transform: perspective(1000px) rotateY(38deg) translateX(-70px) scale(0.92); filter: blur(7px); } to { opacity: 1; transform: none; filter: blur(0); } }
+        .pv-page { position: absolute; inset: 0; z-index: 4; pointer-events: none; opacity: 0; background: linear-gradient(100deg, transparent 30%, rgba(255,255,255,0.5) 50%, transparent 70%); }
+        .pv-page.go { animation: pvPage 0.75s ease; }
+        @keyframes pvPage { 0% { opacity: 0; transform: translateX(-100%) skewX(-12deg); } 40% { opacity: 0.85; } 100% { opacity: 0; transform: translateX(100%) skewX(-12deg); } }
+        .pv-music { font-size: 13px; cursor: pointer; border: 1px solid #333; border-radius: 20px; padding: 4px 10px; background: rgba(20,20,20,0.8); color: #00ff88; }
+        .pv-music.off { color: #8b98a5; border-color: #2a2a2a; }
     </style>
 </head>
 <body>
@@ -60,6 +220,52 @@
             <div id="ai-loading-status">Инициализация...</div>
             <div id="ai-loading-bar-container"><div id="ai-loading-progress"></div></div>
             <div id="ai-model-list"></div>
+        </div>
+    </div>
+    <div id="features-preview">
+        <canvas id="preview-canvas"></canvas>
+        <div class="pv-orb a"></div>
+        <div class="pv-orb b"></div>
+        <div class="pv-orb c"></div>
+        <div class="pv-grain"></div>
+        <div class="pv-vignette"></div>
+        <div class="pv-scan"></div>
+        <div class="pv-floor"></div>
+        <div class="pv-rays"></div>
+        <div class="pv-sparks" id="pvSparks"></div>
+        <div class="pv-flash" id="pvFlash"></div>
+        <div class="pv-page" id="pvPage"></div>
+        <div class="pv-bar top"></div>
+        <div class="pv-bar bot"></div>
+        <div class="pv-leader" id="pvLeader">
+            <div class="pv-leader-sweep"></div>
+            <div class="pv-leader-num" id="pvLeaderNum">3</div>
+        </div>
+        <div class="pv-player">
+            <div class="pv-top">
+                <span class="pv-badge">ИНСТРУКЦИЯ</span>
+                <span class="pv-rec"><span class="rec-dot"></span>REC</span>
+                <span class="pv-count" id="pvCount">1/10</span>
+                <span class="pv-skip" onclick="closeFeaturesPreview()">Пропустить ✕</span>
+                <span class="pv-music" id="pvMusic" onclick="pvMusicToggle()" title="Музыка вкл/выкл">🎵</span>
+            </div>
+            <div class="pv-timeline" id="pvTimeline"></div>
+            <div class="pv-stage" id="pvStage"></div>
+            <div class="pv-caption" id="pvCaption"></div>
+            <div class="pv-controls">
+                <button class="pv-btn" onclick="previewPrev()" title="Предыдущая сцена">⏮</button>
+                <button class="pv-btn main" id="pvPlay" onclick="previewToggle()" title="Пауза / играть">
+                    <svg class="pv-ring-prog" viewBox="0 0 100 100">
+                        <circle cx="50" cy="50" r="46" fill="none" stroke="rgba(0,0,0,0.4)" stroke-width="7"></circle>
+                        <circle id="pvRingProg" cx="50" cy="50" r="46" fill="none" stroke="#00ff88" stroke-width="7" stroke-linecap="round" stroke-dasharray="289" stroke-dashoffset="289" transform="rotate(-90 50 50)"></circle>
+                    </svg>
+                    <span id="pvPlayIcon">⏸</span>
+                </button>
+                <button class="pv-btn" onclick="previewNext()" title="Следующая сцена">⏭</button>
+            </div>
+            <div class="pv-viz" id="pvViz"></div>
+            <div class="pv-time" id="pvTime">0:00 / 0:00</div>
+            <button class="pv-enter" id="pvEnter" onclick="closeFeaturesPreview()">ВОЙТИ В ШТАБ →</button>
         </div>
     </div>
     <iframe id="app-frame" src=""></iframe>
@@ -99,13 +305,39 @@
         // их подхватывает «ЖИВОЕ ОБНОВЛЕНИЕ» ниже, без перезагрузки страницы.
         // ВАЖНО: читаем СВОЙ файл shtab_version.json, а не общий version.json —
         // тот принадлежит Калькулятору окон (window_calc) и с Штабом не перемешивается.
-        window.SHTAB_SHELL_BUILD = 66;
+        window.SHTAB_SHELL_BUILD = 77;
 
         const fabMenu = document.getElementById('fab-menu');
         const fabOverlay = document.getElementById('fab-overlay');
         let appFrame = document.getElementById('app-frame');
         const splashScreen = document.getElementById('splash-screen');
         appFrame.src = "app.html?v=" + Date.now();
+
+        // СТРАХОВКА (приказ Босса): кнопки «⚡ Дуэт» быть не должно ни при каком кэше.
+        // Раньше убийца жил внутри app.html — если кадр приходил из кэша браузера,
+        // страховки не было и кнопка возвращалась. Теперь убийца живёт в ОБОЛОЧКЕ:
+        // она загружается всегда и заглядывает внутрь кадра (тот же origin).
+        (function killDuetInFrame() {
+            const kill = () => {
+                try {
+                    const f = appFrame;
+                    const doc = f && f.contentDocument;
+                    if (!doc) return;
+                    const d = doc.getElementById('btnDuet');
+                    if (d && d.parentNode) d.parentNode.removeChild(d);
+                    doc.querySelectorAll('button').forEach(b => {
+                        if (/Дуэт/i.test(b.textContent || '') && b.parentNode) b.parentNode.removeChild(b);
+                    });
+                } catch (e) {}
+            };
+            kill();
+            setInterval(kill, 1000);
+            try {
+                appFrame.addEventListener('load', () => {
+                    kill(); setTimeout(kill, 300); setTimeout(kill, 1500);
+                });
+            } catch (e) {}
+        })();
 
         // === ЖИВОЕ ОБНОВЛЕНИЕ ШТАБА — БЕЗ ВИДИМЫХ ПЕРЕЗАГРУЗОК ===
         // Босс: «версия наверху сменилась, а Штаб не обновился» + «хочу, чтобы
@@ -116,7 +348,7 @@
         // app.html грузится СКРЫТО в невидимый кадр и подменяет старый только
         // когда полностью готов. Пустого экрана и мигания нет.
         (function () {
-            const SHELL_BUILD = 66;
+            const SHELL_BUILD = 77;
             const SILENT_KEY = 'shtabSilentBoot';
             const STUCK_KEY = 'shtabShellReloadBuild';
             let frameBuild = 0;      // сборка кадра, которая сейчас на экране
@@ -135,6 +367,9 @@
                     try { sessionStorage.removeItem(STUCK_KEY); } catch (er) {}
                 } else if (d.type === 'shtab-need-swap') {
                     hotSwap(parseInt(d.build, 10));
+                } else if (d.type === 'shtab-replay-preview') {
+                    // Кнопка «🎬 Инструкция» в кадре просит показать превью заново.
+                    replayFeaturesPreview();
                 }
             });
 
@@ -256,9 +491,583 @@
             if (el) { el.innerText = "❌ ОШИБКА: " + msg; el.style.color = "#ff3333"; }
         };
         function hideSplashIfReady() {
-            if (appLoaded && minTimePassed && aiReady) { splashScreen.classList.add('hidden'); clearInterval(matrixInterval); }
+            if (appLoaded && minTimePassed && aiReady) { splashScreen.classList.add('hidden'); clearInterval(matrixInterval); showFeaturesPreview(); }
             else if (minTimePassed && !appLoaded) { document.querySelector('.splash-title').innerText = "Загрузка Штаба..."; }
             else if (appLoaded && minTimePassed && !aiReady) { document.querySelector('.splash-title').innerText = "Загрузка нейросети..."; }
+        }
+
+        /* === ПРЕВЬЮ «ЧТО УМЕЕТ ШТАБ» — ВИДЕО-ИНСТРУКЦИЯ ===
+           Показывается ОДИН РАЗ за сессию сразу после заставки. Повторно
+           не всплывает (sessionStorage), чтобы не мешать Боссу.
+           Босс: «хочу, чтобы как видео выглядело, типа инструкции».
+           Каждая карточка — СЦЕНА фильма: иконка, название, текст и
+           «озвучка»-субтитр, который печатается по буквам. Сверху —
+           сегментный таймлайн (как в сторис), снизу — кнопки ⏮ ⏸ ⏭
+           и счётчик времени. Сцены листаются сами, пауза — по кнопке. */
+        /* ИНСТРУКЦИЯ 4.0 «ЖИВЫЕ КАДРЫ ШТАБА»
+           Босс: «сделай в формате якобы видео со сменой кадров и показом
+           элементов Штаба — как идёт переписка с Zveno, как выполняют задачу,
+           и покажи 3D-офис». Поэтому каждая сцена — не иконка, а МАКЕТ
+           настоящего элемента Штаба (art). Стили макетов лежат в PV_ART_CSS
+           и впрыскиваются из JS — старый блок <style> не тронут. */
+        const PREVIEW_CARDS = [
+            { icon: '📡', name: 'ШТАБ', accent: '#00e5ff', tag: 'ЯДРО',
+              text: 'Твой рабочий центр: чат с Архитектором, агенты, офис и все инструменты на одном экране.',
+              narr: 'Это Штаб. Здесь ты ставишь задачу словами — и Архитектор берётся за работу.',
+              art: '<div class="pv-mock"><div class="pv-mock-top"><span class="pv-dot g"></span><span class="pv-dot y"></span><span class="pv-dot b"></span><span class="pv-mock-title">ШТАБ · БРОНЯ</span></div><div class="pv-mock-body"><div class="pv-mock-line w90"></div><div class="pv-mock-line w70"></div><div class="pv-mock-line w50"></div></div><div class="pv-mock-input"><span>Написать задачу...</span><b>➤</b></div></div>' },
+            { icon: '🅰️', name: 'ПЕРЕПИСКА С ZVENO', accent: '#00e5ff', tag: 'ДИАЛОГ',
+              text: 'Пишешь задачу обычными словами — Zveno отвечает, что понял, и сразу берётся за файлы.',
+              narr: 'Пишешь задачу как есть. Zveno отвечает «Понял, Босс» и сразу читает нужные файлы.',
+              art: '<div class="pv-chat"><div class="pv-bub boss">Сделай кнопку «Офис» в панели</div><div class="pv-bub zveno">Понял, Босс. Читаю app.html и ui.js…</div><div class="pv-bub zveno typing"><i></i><i></i><i></i></div><div class="pv-bub zveno ok">Готово: кнопка в панели ⚙️</div></div>' },
+            { icon: '🛠️', name: 'ВЫПОЛНЕНИЕ ЗАДАЧИ', accent: '#00ff88', tag: 'TOOLS',
+              text: 'Архитектор сам читает файлы, правит код, поднимает версию и отчитывается по факту.',
+              narr: 'Вот как идёт работа: читает файл, правит код, поднимает версию — и только потом отчёт.',
+              art: '<div class="pv-tools"><div class="pv-tool"><span class="pv-tool-ic">📖</span><span class="pv-tool-t">read_file · app.html</span><b class="pv-tool-ok">✅</b></div><div class="pv-tool"><span class="pv-tool-ic">✏️</span><span class="pv-tool-t">replace_in_file · ui.js</span><b class="pv-tool-ok">✅</b></div><div class="pv-tool"><span class="pv-tool-ic">🧾</span><span class="pv-tool-t">shtab_version.json · build 64</span><b class="pv-tool-ok">✅</b></div><div class="pv-tool done"><span class="pv-tool-ic">🚀</span><span class="pv-tool-t">Задача выполнена</span></div></div>' },
+            { icon: '⚠️', name: 'НЕДОЧЁТ', accent: '#ff0055', tag: 'КОСЯК',
+              text: 'Бывает и так: агент отчитался «готово», а файл не тронут. Штаб это видит по вызовам.',
+              narr: 'И так бывает: агент написал «готово, Босс», а в файле ничего не изменилось. Видно сразу — вызовов-то не было.',
+              art: '<div class="pv-chat"><div class="pv-bub boss">Поправь кнопку в панели</div><div class="pv-bub zveno ok lie">Готово, Босс! ✅</div><div class="pv-bub err">❌ Вызовов нет — правки не было</div><div class="pv-bub warn">⚠️ Отчёт не подтверждён</div></div>' },
+            { icon: '🔎', name: 'РАЗБОР И ФИКС', accent: '#00ff88', tag: 'ИСПРАВЛЕНО',
+              text: 'Поймали — разобрали: реальные вызовы, перечитывание правки, и только потом отчёт.',
+              narr: 'Дальше разбор: делаю настоящие вызовы, перечитываю изменённое место и только потом отчитываюсь.',
+              art: '<div class="pv-tools"><div class="pv-tool"><span class="pv-tool-ic">📖</span><span class="pv-tool-t">read_file · ui.js</span><b class="pv-tool-ok">✅</b></div><div class="pv-tool"><span class="pv-tool-ic">✏️</span><span class="pv-tool-t">replace_in_file · кнопка</span><b class="pv-tool-ok">✅</b></div><div class="pv-tool"><span class="pv-tool-ic">👁️</span><span class="pv-tool-t">перечитал место — встало</span><b class="pv-tool-ok">✅</b></div><div class="pv-tool done"><span class="pv-tool-ic">🚀</span><span class="pv-tool-t">Честный отчёт Боссу</span></div></div>' },
+            { icon: '⚙️', name: 'ПАНЕЛЬ КНОПОК', accent: '#00e5ff', tag: 'UI',
+              text: 'Шестерёнка ⚙️ — все кнопки: Офис, Голоса, Zveno, GigaChat, API, Пароль, Инструкция.',
+              narr: 'Все кнопки Штаба живут под шестерёнкой: Офис, Голоса, модели, ключи и эта инструкция.',
+              art: '<div class="pv-chips"><span>🏢 Офис</span><span>🎛 Голоса</span><span>🅰️ Zveno</span><span>🟣 GigaChat</span><span>🔑 API</span><span>🔐 Пароль</span><span>🎬 Инструкция</span></div>' },
+            { icon: '🏢', name: '3D ОФИС ШТАБА', accent: '#ffd700', tag: '3D',
+              text: 'Живой офис с агентами: видно, кто чем занят. Камера облетает комнату, можно зайти внутрь.',
+              narr: 'А это 3D-офис Штаба — живая комната, где видно, кто из агентов чем занят.',
+              art: '<div class="pv-office"><div class="pv-office-room"><div class="pv-office-wall back"></div><div class="pv-office-wall left"></div><div class="pv-office-floor"></div><div class="pv-office-desk"></div><div class="pv-agent a1">🤖</div><div class="pv-agent-tag t1">Архитектор</div><div class="pv-agent a2">🧠</div><div class="pv-agent-tag t2">GigaChat</div><div class="pv-agent a3">⚙️</div><div class="pv-agent-tag t3">Техник</div><div class="pv-agent a4">🛠️</div><div class="pv-agent-tag t4">Сисадмин</div></div><div class="pv-office-hud">КАМЕРА · ОБЛЁТ 3D</div></div>' },
+            { icon: '🟣', name: 'GIGACHAT', accent: '#7B61FF', tag: 'МОДЕЛЬ',
+              text: 'Вторая модель включается отдельно — кнопкой 🟣 GigaChat. Работает рядом с Zveno.',
+              narr: 'Вторая модель включается отдельно — кнопкой GigaChat.',
+              art: '<div class="pv-duo"><div class="pv-duo-card z"><b>🅰️ ZVENO</b><span>боевой промпт</span></div><div class="pv-duo-vs">VS</div><div class="pv-duo-card g"><b>🟣 GIGACHAT</b><span>вторая модель</span></div></div>' },
+            { icon: '🗣️', name: 'ГОЛОСА', accent: '#00ff88', tag: 'TTS',
+              text: 'Агенты говорят вслух. В лаборатории голосов подбери тембр каждому агенту.',
+              narr: 'Агенты умеют говорить вслух — в лаборатории голосов подбери тембр каждому.',
+              art: '<div class="pv-voice"><div class="pv-voice-mic">🗣️</div><div class="pv-voice-wave"><i></i><i></i><i></i><i></i><i></i><i></i><i></i><i></i><i></i><i></i><i></i><i></i></div></div>' },
+            { icon: '📎', name: 'ФОТО И ФАЙЛЫ', accent: '#ff9f43', tag: 'ВВОД',
+              text: 'Пришли фото или документ — Штаб разберёт, опишет и сразу сделает работу.',
+              narr: 'Пришли фото или файл — Штаб разберёт его и сразу возьмётся за работу.',
+              art: '<div class="pv-files"><div class="pv-file">📎 фото</div><div class="pv-file">📄 файл</div><div class="pv-file">🎤 голос</div></div>' }
+        ];
+        const PV_DUR = 7500;   // сколько миллисекунд держится одна сцена
+
+        /* Стили макетов Штаба для инструкции 4.0. Впрыскиваются из JS один раз
+           (pvInjectArtCss), чтобы не трогать старый блок <style> в <head>. */
+        const PV_ART_CSS = `
+.pv-art { width: 100%; max-width: 330px; margin: 2px 0 0; }
+.pv-mock { background: #0b0f12; border: 1px solid #1f2c33; border-radius: 12px; overflow: hidden; box-shadow: 0 8px 26px rgba(0,0,0,.6); }
+.pv-mock-top { display: flex; align-items: center; gap: 6px; padding: 7px 10px; background: #101619; border-bottom: 1px solid #1f2c33; }
+.pv-dot { width: 8px; height: 8px; border-radius: 50%; }
+.pv-dot.g { background: #00ff88; } .pv-dot.y { background: #ffd700; } .pv-dot.b { background: #00e5ff; }
+.pv-mock-title { margin-left: auto; font: 10px monospace; color: #00e5ff; letter-spacing: 1px; }
+.pv-mock-body { padding: 12px 12px 6px; display: flex; flex-direction: column; gap: 8px; }
+.pv-mock-line { height: 8px; border-radius: 5px; background: linear-gradient(90deg, #1d2a31, #162025); animation: pvLine 2.2s infinite ease-in-out; }
+.pv-mock-line.w90 { width: 90%; } .pv-mock-line.w70 { width: 70%; } .pv-mock-line.w50 { width: 50%; }
+@keyframes pvLine { 0%, 100% { opacity: .45; } 50% { opacity: 1; } }
+.pv-mock-input { display: flex; align-items: center; gap: 8px; margin: 6px 10px 10px; padding: 8px 10px; background: #141414; border: 1px solid #2a3a42; border-radius: 20px; font-size: 11px; color: #7d8b95; }
+.pv-mock-input b { margin-left: auto; color: #00e5ff; }
+.pv-chat { display: flex; flex-direction: column; gap: 7px; width: 100%; max-width: 320px; }
+.pv-bub { max-width: 88%; padding: 8px 11px; border-radius: 12px; font-size: 11.5px; line-height: 1.4; text-align: left; animation: pvBubIn .55s both cubic-bezier(.2,.9,.25,1); }
+.pv-bub.boss { align-self: flex-end; background: #123039; border: 1px solid #1d5a6b; color: #cdeff8; border-bottom-right-radius: 3px; animation-delay: .1s; }
+.pv-bub.zveno { align-self: flex-start; background: #101820; border: 1px solid #1f3a4a; color: #a9c6d4; border-bottom-left-radius: 3px; animation-delay: .9s; }
+.pv-bub.zveno.ok { border-color: rgba(0,255,136,.45); color: #b6ffd8; animation-delay: 2.5s; }
+.pv-bub.typing { display: flex; gap: 4px; align-items: center; animation-delay: 1.7s; }
+.pv-bub.typing i { width: 6px; height: 6px; border-radius: 50%; background: #00e5ff; animation: pvJump 1s infinite; }
+.pv-bub.typing i:nth-child(2) { animation-delay: .15s; } .pv-bub.typing i:nth-child(3) { animation-delay: .3s; }
+@keyframes pvBubIn { from { opacity: 0; transform: translateY(10px) scale(.96); } to { opacity: 1; transform: none; } }
+@keyframes pvJump { 0%, 100% { transform: translateY(0); opacity: .4; } 50% { transform: translateY(-5px); opacity: 1; } }
+.pv-tools { display: flex; flex-direction: column; gap: 6px; width: 100%; max-width: 320px; }
+.pv-tool { display: flex; align-items: center; gap: 8px; padding: 7px 10px; background: #0d1418; border: 1px solid #1e2c34; border-radius: 9px; font: 11px monospace; color: #9fb6c2; animation: pvToolIn .5s both; }
+.pv-tool:nth-child(1) { animation-delay: .1s; } .pv-tool:nth-child(2) { animation-delay: .8s; } .pv-tool:nth-child(3) { animation-delay: 1.5s; } .pv-tool:nth-child(4) { animation-delay: 2.2s; }
+.pv-tool-ic { font-size: 13px; }
+.pv-tool-t { text-align: left; flex: 1; }
+.pv-tool-ok { color: #00ff88; }
+.pv-tool.done { border-color: rgba(0,255,136,.4); color: #b6ffd8; background: #0b1a13; }
+@keyframes pvToolIn { from { opacity: 0; transform: translateX(-14px); } to { opacity: 1; transform: none; } }
+.pv-office { position: relative; width: 100%; max-width: 330px; height: 168px; perspective: 640px; perspective-origin: 50% 40%; }
+.pv-office-room { position: absolute; inset: 0; transform-style: preserve-3d; animation: pvCam 9s infinite ease-in-out; }
+@keyframes pvCam { 0%, 100% { transform: rotateX(6deg) rotateY(-16deg); } 50% { transform: rotateX(6deg) rotateY(16deg); } }
+.pv-office-floor { position: absolute; left: -40%; right: -40%; bottom: 6px; height: 130px; transform: rotateX(74deg); transform-origin: bottom center; background-image: linear-gradient(rgba(0,229,255,.35) 1px, transparent 1px), linear-gradient(90deg, rgba(0,229,255,.35) 1px, transparent 1px); background-size: 34px 26px; animation: pvFloorRun 2.4s linear infinite; -webkit-mask-image: linear-gradient(transparent, #000 40%); mask-image: linear-gradient(transparent, #000 40%); }
+@keyframes pvFloorRun { from { background-position: 0 0; } to { background-position: 0 26px; } }
+.pv-office-wall { position: absolute; background: linear-gradient(180deg, #0e1a20, #0a1116); border: 1px solid #1b2c34; }
+.pv-office-wall.back { left: 12%; right: 12%; top: 12px; height: 92px; transform: translateZ(-70px); }
+.pv-office-wall.left { left: 6%; top: 18px; width: 60px; height: 96px; transform: rotateY(58deg) translateZ(-30px); }
+.pv-office-desk { position: absolute; left: 50%; bottom: 34px; width: 120px; height: 34px; margin-left: -60px; transform: rotateX(70deg); background: linear-gradient(180deg, #16323c, #0d1c22); border: 1px solid #1f4a58; border-radius: 4px; }
+.pv-agent { position: absolute; width: 34px; height: 34px; margin: -17px 0 0 -17px; border-radius: 50%; background: #0d1a20; border: 1px solid rgba(0,229,255,.4); display: flex; align-items: center; justify-content: center; font-size: 16px; box-shadow: 0 0 16px rgba(0,229,255,.35); animation: pvAgentFloat 3s infinite ease-in-out; }
+.pv-agent.a1 { left: 30%; bottom: 44px; } .pv-agent.a2 { left: 62%; bottom: 52px; animation-delay: .4s; }
+.pv-agent.a3 { left: 46%; bottom: 78px; animation-delay: .8s; } .pv-agent.a4 { left: 74%; bottom: 34px; animation-delay: 1.2s; }
+.pv-agent-tag.t1 { left: 30%; bottom: 44px; } .pv-agent-tag.t2 { left: 62%; bottom: 52px; animation-delay: .4s; }
+.pv-agent-tag.t3 { left: 46%; bottom: 78px; animation-delay: .8s; } .pv-agent-tag.t4 { left: 74%; bottom: 34px; animation-delay: 1.2s; }
+@keyframes pvAgentFloat { 0%, 100% { transform: translateY(0); } 50% { transform: translateY(-7px); } }
+.pv-office-hud { position: absolute; left: 8px; bottom: 6px; font: 9px monospace; letter-spacing: 1.5px; color: #00e5ff; border: 1px solid rgba(0,229,255,.27); border-radius: 12px; padding: 2px 8px; background: rgba(0,0,0,.5); }
+.pv-duo { display: flex; align-items: center; gap: 10px; }
+.pv-duo-card { padding: 10px 12px; border-radius: 10px; background: #0d1418; border: 1px solid #1e2c34; display: flex; flex-direction: column; gap: 3px; font-size: 11px; color: #9fb6c2; }
+.pv-duo-card b { font-size: 12px; }
+.pv-duo-card.z { border-color: rgba(0,229,255,.4); } .pv-duo-card.z b { color: #00e5ff; }
+.pv-duo-card.g { border-color: rgba(123,97,255,.4); } .pv-duo-card.g b { color: #b9a8ff; }
+.pv-duo-vs { font: bold 12px monospace; color: #ffd700; animation: pvPulse 1.6s infinite; }
+.pv-voice { display: flex; align-items: center; gap: 12px; }
+.pv-voice-mic { font-size: 34px; animation: pvPulse 1.6s infinite; }
+.pv-voice-wave { display: flex; align-items: center; gap: 3px; height: 40px; }
+.pv-voice-wave i { width: 3px; height: 20%; border-radius: 2px; background: linear-gradient(180deg, #00ff88, #00e5ff); animation: pvViz .8s infinite ease-in-out; }
+.pv-voice-wave i:nth-child(2n) { animation-duration: 1.1s; } .pv-voice-wave i:nth-child(3n) { animation-duration: .65s; }
+.pv-files { display: flex; gap: 10px; }
+.pv-file { padding: 12px 14px; border-radius: 12px; background: #0d1418; border: 1px solid #1e2c34; font-size: 12px; color: #c9d6e2; animation: pvPulse 2.2s infinite; }
+.pv-file:nth-child(2) { animation-delay: .25s; } .pv-file:nth-child(3) { animation-delay: .5s; }
+.pv-term { width: 100%; max-width: 320px; background: #000; border: 1px solid #1e2c34; border-radius: 10px; padding: 10px; font: 11px monospace; text-align: left; }
+.pv-term-line { color: #00ff88; margin-bottom: 5px; animation: pvToolIn .5s both; }
+.pv-term-line b { color: #00e5ff; }
+.pv-term-line:nth-child(2) { animation-delay: .7s; } .pv-term-line:nth-child(3) { animation-delay: 1.4s; }
+.pv-term-line.ok { color: #ffd700; }
+/* --- КАДРЫ «НЕДОЧЁТ» И «ПАНЕЛЬ КНОПОК» (инструкция 5.0) ---
+   Красный пузырь = агент отчитался, а работы не было. Жёлтый = предупреждение.
+   .lie — «ложный успех»: зелёная рамка, но с красной перечёркивающей линией. */
+.pv-bub.err { align-self: flex-start; background: #2a0d13; border: 1px solid rgba(255,0,85,.55); color: #ffb3c4; border-bottom-left-radius: 3px; animation-delay: 2s; }
+.pv-bub.warn { align-self: flex-start; background: #2a2409; border: 1px solid rgba(255,215,0,.5); color: #ffe98a; border-bottom-left-radius: 3px; animation-delay: 2.7s; }
+.pv-bub.ok.lie { position: relative; animation-delay: 1.4s; }
+.pv-bub.ok.lie::after { content: ''; position: absolute; left: 8px; right: 8px; top: 50%; height: 1.5px; background: #ff0055; transform: rotate(-4deg); opacity: .85; }
+.pv-chips { display: flex; flex-wrap: wrap; gap: 7px; justify-content: center; max-width: 330px; }
+.pv-chips span { font: 11px monospace; color: #c9d6e2; border: 1px solid rgba(0,229,255,.4); background: #0d1418; border-radius: 14px; padding: 6px 10px; animation: pvChipIn .5s both cubic-bezier(.2,.9,.25,1); }
+@keyframes pvChipIn { from { opacity: 0; transform: translateY(10px) scale(.9); } to { opacity: 1; transform: none; } }
+.pv-chips span:nth-child(1) { animation-delay: .1s; } .pv-chips span:nth-child(2) { animation-delay: .25s; }
+.pv-chips span:nth-child(3) { animation-delay: .4s; } .pv-chips span:nth-child(4) { animation-delay: .55s; }
+.pv-chips span:nth-child(5) { animation-delay: .7s; } .pv-chips span:nth-child(6) { animation-delay: .85s; }
+.pv-chips span:nth-child(7) { animation-delay: 1s; } .pv-chips span:nth-child(8) { animation-delay: 1.15s; }
+/* Подписи агентов в 3D-офисе */
+.pv-agent-tag { position: absolute; font: 9px monospace; color: #8fd9ea; background: rgba(0,0,0,.62); border: 1px solid rgba(0,229,255,.3); border-radius: 10px; padding: 1px 6px; transform: translate(-50%, -28px); animation: pvTagFloat 3s infinite ease-in-out; }
+@keyframes pvTagFloat { 0%, 100% { opacity: .75; } 50% { opacity: 1; } }
+`;
+        let previewBuilt = false, previewIdx = 0, previewMatrix = null, previewShown = false;
+        let pvPlaying = true, pvElapsed = 0, pvTick = null, pvTypeTimer = null, pvHideTimer = null;
+        let pvKeysOn = false, pvSwipeOn = false, pvAudioOn = false;
+
+        /* === ЭПИЧНЫЙ САУНДТРЕК ИНСТРУКЦИИ (Web Audio, без файла) ===
+           Босс: «подгрузи эпичную музыку». Внешний файл не нужен и из интернета
+           ничего не тянется — трек синтезируется прямо в браузере: аккордовый
+           пад, низкий бас, бочка и хэты. Аккорды идут по кругу, такт = 2 с.
+           Кнопка 🎵 в шапке плеера включает и выключает звук. */
+        let pvAudio = null, pvMusicGain = null, pvMusicOn = true, pvMusicTimer = null, pvMusicStep = 0;
+        const PV_CHORDS = [
+            [110.00, 164.81, 220.00, 277.18],
+            [98.00, 146.83, 196.00, 246.94],
+            [87.31, 130.81, 174.61, 220.00],
+            [123.47, 185.00, 246.94, 311.13]
+        ];
+        function pvMusicInit() {
+            if (pvAudio) return pvAudio;
+            try { pvAudio = new (window.AudioContext || window.webkitAudioContext)(); } catch (e) { pvAudio = null; return null; }
+            pvMusicGain = pvAudio.createGain();
+            pvMusicGain.gain.value = 0.0001;
+            pvMusicGain.connect(pvAudio.destination);
+            return pvAudio;
+        }
+        function pvTone(freq, at, dur, type, vol) {
+            if (!pvAudio || !pvMusicGain) return;
+            const o = pvAudio.createOscillator(), g = pvAudio.createGain();
+            o.type = type || 'sine';
+            o.frequency.value = freq;
+            g.gain.setValueAtTime(0.0001, at);
+            g.gain.linearRampToValueAtTime(vol, at + 0.08);
+            g.gain.exponentialRampToValueAtTime(0.0008, at + dur);
+            o.connect(g); g.connect(pvMusicGain);
+            o.start(at); o.stop(at + dur + 0.06);
+        }
+        function pvNoise(at, dur, vol) {
+            if (!pvAudio || !pvMusicGain) return;
+            const len = Math.max(1, Math.floor(pvAudio.sampleRate * dur));
+            const buf = pvAudio.createBuffer(1, len, pvAudio.sampleRate);
+            const d = buf.getChannelData(0);
+            for (let i = 0; i < len; i++) d[i] = (Math.random() * 2 - 1) * (1 - i / len);
+            const s = pvAudio.createBufferSource(); s.buffer = buf;
+            const f = pvAudio.createBiquadFilter(); f.type = 'highpass'; f.frequency.value = 6500;
+            const g = pvAudio.createGain(); g.gain.value = vol;
+            s.connect(f); f.connect(g); g.connect(pvMusicGain);
+            s.start(at);
+        }
+        function pvKick(at, vol) {
+            if (!pvAudio || !pvMusicGain) return;
+            const o = pvAudio.createOscillator(), g = pvAudio.createGain();
+            o.type = 'sine';
+            o.frequency.setValueAtTime(150, at);
+            o.frequency.exponentialRampToValueAtTime(42, at + 0.17);
+            g.gain.setValueAtTime(vol, at);
+            g.gain.exponentialRampToValueAtTime(0.001, at + 0.3);
+            o.connect(g); g.connect(pvMusicGain);
+            o.start(at); o.stop(at + 0.32);
+        }
+        function pvMusicBar() {
+            if (!pvAudio || !pvMusicOn) return;
+            const t = pvAudio.currentTime + 0.06;
+            const ch = PV_CHORDS[pvMusicStep % PV_CHORDS.length];
+            ch.forEach((f, i) => pvTone(f, t, 2.2, i === 0 ? 'triangle' : 'sine', 0.05));
+            pvTone(ch[0] / 2, t, 2.2, 'sawtooth', 0.045);       // низкий бас
+            pvTone(ch[3] * 2, t + 1.0, 1.1, 'triangle', 0.022);  // верхний голос
+            pvKick(t, 0.5); pvKick(t + 1.0, 0.4);
+            pvNoise(t + 0.5, 0.05, 0.05); pvNoise(t + 1.5, 0.05, 0.05);
+            pvNoise(t + 1.0, 0.13, 0.055);
+            pvMusicStep++;
+        }
+        function pvMusicStart() {
+            if (!pvMusicOn) return;
+            const a = pvMusicInit();
+            if (!a) return;
+            if (a.state === 'suspended') a.resume();
+            if (pvMusicGain) {
+                pvMusicGain.gain.cancelScheduledValues(a.currentTime);
+                pvMusicGain.gain.setValueAtTime(0.0001, a.currentTime);
+                pvMusicGain.gain.linearRampToValueAtTime(0.5, a.currentTime + 1.6);
+            }
+            if (pvMusicTimer) return;
+            pvMusicBar();
+            pvMusicTimer = setInterval(pvMusicBar, 2000);
+        }
+        function pvMusicStop() {
+            if (pvMusicTimer) { clearInterval(pvMusicTimer); pvMusicTimer = null; }
+            if (pvAudio && pvMusicGain) {
+                const a = pvAudio;
+                pvMusicGain.gain.cancelScheduledValues(a.currentTime);
+                pvMusicGain.gain.setValueAtTime(pvMusicGain.gain.value, a.currentTime);
+                pvMusicGain.gain.linearRampToValueAtTime(0.0001, a.currentTime + 0.5);
+            }
+        }
+        function pvMusicToggle() {
+            pvMusicOn = !pvMusicOn;
+            const b = document.getElementById('pvMusic');
+            if (b) { b.textContent = pvMusicOn ? '🎵' : '🔇'; b.classList.toggle('off', !pvMusicOn); }
+            if (pvMusicOn) pvMusicStart(); else pvMusicStop();
+        }
+        // Браузер не даёт играть звук без касания — включаем при первом тапе.
+        function pvAudioUnlock() {
+            const a = pvMusicInit();
+            if (a && a.state === 'suspended') a.resume();
+            const b = document.getElementById('features-preview');
+            if (pvMusicOn && b && b.classList.contains('show') && !pvMusicTimer) pvMusicStart();
+        }
+
+        function buildFeaturesPreview() {
+            if (previewBuilt) return;
+            const tl = document.getElementById('pvTimeline');
+            const st = document.getElementById('pvStage');
+            if (!tl || !st) return;
+            PREVIEW_CARDS.forEach((c, idx) => {
+                const seg = document.createElement('div');
+                seg.className = 'pv-seg';
+                seg.innerHTML = '<i></i>';
+                tl.appendChild(seg);
+                const sc = document.createElement('div');
+                sc.className = 'pv-scene';
+                // Кинетический заголовок: каждая буква влетает со своей задержкой.
+                const letters = c.name.split('').map((ch, li) =>
+                    '<span style="animation-delay:' + (li * 0.045).toFixed(3) + 's">' + ch + '</span>').join('');
+                // Иконка живёт внутри вращающегося светового кольца (.pv-ring),
+                // цвет кольца и свечения берётся из accent сцены.
+                // .pv-ghost — призрачный номер главы за иконкой.
+                // ИНСТРУКЦИЯ 4.0: стили макетов Штаба впрыскиваем один раз.
+                if (!document.getElementById('pvArtCss')) {
+                    const artCss = document.createElement('style');
+                    artCss.id = 'pvArtCss';
+                    artCss.textContent = PV_ART_CSS;
+                    document.head.appendChild(artCss);
+                }
+                // Если у сцены есть макет (art) — показываем МАКЕТ элемента Штаба
+                // вместо иконки в кольце. Иконка остаётся запасным вариантом.
+                const art = c.art
+                    ? '<div class="pv-art">' + c.art + '</div>'
+                    : '<div class="pv-ring"><div class="pv-icon">' + c.icon + '</div></div>';
+                sc.innerHTML = '<div class="pv-ghost">' + String(idx + 1).padStart(2, '0') + '</div>' +
+                    art +
+                    '<div class="pv-name">' + letters + '</div>' +
+                    '<div class="pv-text">' + c.text + '</div>' +
+                    '<div class="pv-tag">' + c.tag + '</div>';
+                st.appendChild(sc);
+            });
+            // ИНСТРУКЦИЯ 3.0: искры-частицы, поднимающиеся вверх (голограмма).
+            const sp = document.getElementById('pvSparks');
+            if (sp && !sp.dataset.built) {
+                for (let i = 0; i < 24; i++) {
+                    const s = document.createElement('i');
+                    s.style.left = (Math.random() * 100).toFixed(1) + '%';
+                    s.style.animationDelay = (Math.random() * 7).toFixed(2) + 's';
+                    s.style.animationDuration = (4 + Math.random() * 5).toFixed(2) + 's';
+                    const sz = (2 + Math.random() * 3).toFixed(1) + 'px';
+                    s.style.width = sz; s.style.height = sz;
+                    sp.appendChild(s);
+                }
+                sp.dataset.built = '1';
+            }
+            previewBuilt = true;
+        }
+
+        function pvFmt(ms) {
+            const s = Math.max(0, Math.round(ms / 1000));
+            return Math.floor(s / 60) + ':' + String(s % 60).padStart(2, '0');
+        }
+
+        function pvUpdateTime() {
+            const el = document.getElementById('pvTime');
+            if (!el) return;
+            const total = PREVIEW_CARDS.length * PV_DUR;
+            const cur = previewIdx * PV_DUR + Math.min(pvElapsed, PV_DUR);
+            // ИНСТРУКЦИЯ 3.0: к таймкоду добавляем название текущей главы.
+            const card = PREVIEW_CARDS[previewIdx] || {};
+            el.textContent = pvFmt(cur) + ' / ' + pvFmt(total) + (card.name ? '  ·  ' + card.name : '');
+        }
+
+        // Субтитр печатается по буквам, в конце мигает курсор-каретка.
+        function pvType(text) {
+            const el = document.getElementById('pvCaption');
+            if (!el) return;
+            clearInterval(pvTypeTimer);
+            const s = String(text || '');
+            let i = 0;
+            el.textContent = '';
+            const caret = document.createElement('span');
+            caret.className = 'pv-caret';
+            el.appendChild(caret);
+            pvTypeTimer = setInterval(() => {
+                if (!pvPlaying) return;                 // пауза — печать замирает
+                if (i >= s.length) { clearInterval(pvTypeTimer); return; }
+                caret.insertAdjacentText('beforebegin', s.charAt(i));
+                i++;
+            }, 22);
+        }
+
+        function pvShow(i, keepPlaying) {
+            const pvFrom = previewIdx;
+            previewIdx = (i + PREVIEW_CARDS.length) % PREVIEW_CARDS.length;
+            pvElapsed = 0;
+            const card = PREVIEW_CARDS[previewIdx];
+            // Цвет сцены (кольцо, название, каретка, субтитр) — через CSS-переменную.
+            // Ставим на весь блок превью, чтобы субтитр (он вне сцены) тоже её видел.
+            const box = document.getElementById('features-preview');
+            if (box) box.style.setProperty('--pv-accent', card.accent || '#00e5ff');
+            // Смена сцены: у нужной принудительно перезапускаем анимацию влёта
+            // (reflow), чтобы кинетика играла КАЖДЫЙ раз, а не только в первый.
+            document.querySelectorAll('#pvStage .pv-scene').forEach((s, k) => {
+                const want = k === previewIdx;
+                s.classList.remove('on');
+                if (want) { void s.offsetWidth; s.classList.add('on'); }
+            });
+            // Вспышка кадра при переходе — как склейка в кино.
+            const flash = document.getElementById('pvFlash');
+            if (flash) { flash.classList.remove('go'); void flash.offsetWidth; flash.classList.add('go'); }
+            // ПЕРЕЛИСТЫВАНИЕ (инструкция 6.0): сцена уезжает как страница книги —
+            // вправо при движении вперёд, влево при возврате. Плюс световая полоса.
+            const stageEl = document.getElementById('pvStage');
+            if (stageEl) {
+                stageEl.classList.remove('flip-next', 'flip-prev');
+                void stageEl.offsetWidth;
+                stageEl.classList.add(previewIdx >= pvFrom ? 'flip-next' : 'flip-prev');
+            }
+            const pageEl = document.getElementById('pvPage');
+            if (pageEl) { pageEl.classList.remove('go'); void pageEl.offsetWidth; pageEl.classList.add('go'); }
+            // ИНСТРУКЦИЯ 3.0: лёгкая встряска плеера при склейке сцены.
+            const pl = document.querySelector('#features-preview .pv-player');
+            if (pl) { pl.classList.remove('shake'); void pl.offsetWidth; pl.classList.add('shake'); }
+            // Кольцо прогресса вокруг кнопки — сброс на начало сцены.
+            const ring = document.getElementById('pvRingProg');
+            if (ring) ring.style.strokeDashoffset = '289';
+            document.querySelectorAll('#pvTimeline .pv-seg').forEach((s, k) => {
+                const bar = s.querySelector('i');
+                if (bar) bar.style.width = (k < previewIdx) ? '100%' : '0%';
+            });
+            const cnt = document.getElementById('pvCount');
+            if (cnt) cnt.textContent = (previewIdx + 1) + '/' + PREVIEW_CARDS.length;
+            // На последней сцене кнопка «ВОЙТИ В ШТАБ» начинает пульсировать.
+            const enter = document.getElementById('pvEnter');
+            if (enter) enter.classList.toggle('pulse', previewIdx === PREVIEW_CARDS.length - 1);
+            pvType(card.narr || card.text);
+            pvUpdateTime();
+            if (!keepPlaying) { pvPlaying = true; pvPlayBtn(); }
+        }
+
+        function pvPlayBtn() {
+            // Иконка живёт в отдельном span — саму кнопку не трогаем,
+            // иначе SVG-кольцо прогресса внутри неё стиралось бы.
+            const b = document.getElementById('pvPlayIcon');
+            if (b) b.textContent = pvPlaying ? '⏸' : '▶';
+            // Эквалайзер замирает на паузе.
+            const viz = document.getElementById('pvViz');
+            if (viz) viz.classList.toggle('paused', !pvPlaying);
+        }
+
+        function pvLoop() {
+            if (pvTick) return;
+            pvTick = setInterval(() => {
+                if (!pvPlaying) return;
+                pvElapsed += 100;
+                const seg = document.querySelectorAll('#pvTimeline .pv-seg')[previewIdx];
+                if (seg) {
+                    const bar = seg.querySelector('i');
+                    if (bar) bar.style.width = Math.min(100, (pvElapsed / PV_DUR) * 100) + '%';
+                }
+                // Кольцо прогресса на главной кнопке: 289 = длина окружности (2πr, r=46).
+                const ring = document.getElementById('pvRingProg');
+                if (ring) ring.style.strokeDashoffset = String(289 * (1 - Math.min(1, pvElapsed / PV_DUR)));
+                pvUpdateTime();
+                if (pvElapsed >= PV_DUR) {
+                    if (previewIdx >= PREVIEW_CARDS.length - 1) {
+                        // Последняя сцена доиграла — останавливаемся, ждём Босса.
+                        pvPlaying = false; pvElapsed = PV_DUR; pvPlayBtn(); pvUpdateTime();
+                    } else {
+                        pvShow(previewIdx + 1, true);
+                    }
+                }
+            }, 100);
+        }
+
+        function previewToggle() {
+            // Дошли до конца и жмём «играть» — начинаем инструкцию заново,
+            // иначе кнопка ▶ ничего бы не делала (pvElapsed уже = PV_DUR).
+            if (!pvPlaying && previewIdx >= PREVIEW_CARDS.length - 1 && pvElapsed >= PV_DUR) { pvShow(0); return; }
+            pvPlaying = !pvPlaying; pvPlayBtn();
+        }
+        function previewNext() { pvShow(previewIdx + 1, true); }
+        function previewPrev() { pvShow(previewIdx - 1, true); }
+
+        // Клавиатура: ← назад, → вперёд, пробел — пауза, Esc — закрыть инструкцию.
+        function pvOnKey(e) {
+            if (e.key === 'Escape') { closeFeaturesPreview(); return; }
+            if (e.key === ' ') { e.preventDefault(); previewToggle(); return; }
+            if (e.key === 'ArrowRight') { previewNext(); return; }
+            if (e.key === 'ArrowLeft') { previewPrev(); }
+        }
+
+        function startPreviewMatrix() {
+            const canvas = document.getElementById('preview-canvas');
+            if (!canvas) return;
+            const ctx = canvas.getContext('2d');
+            canvas.width = window.innerWidth; canvas.height = window.innerHeight;
+            const chars = '01ABCDEFGHIJKLMNOPQRSTUVWXYZ@#$%'.split('');
+            const fontSize = 14; const columns = canvas.width / fontSize; const drops = [];
+            for (let x = 0; x < columns; x++) drops[x] = 1;
+            previewMatrix = setInterval(() => {
+                ctx.fillStyle = 'rgba(5, 5, 5, 0.08)'; ctx.fillRect(0, 0, canvas.width, canvas.height);
+                ctx.fillStyle = '#00e5ff'; ctx.font = fontSize + 'px monospace';
+                for (let i = 0; i < drops.length; i++) {
+                    const text = chars[Math.floor(Math.random() * chars.length)];
+                    ctx.fillText(text, i * fontSize, drops[i] * fontSize);
+                    if (drops[i] * fontSize > canvas.height && Math.random() > 0.975) drops[i] = 0;
+                    drops[i]++;
+                }
+            }, 40);
+        }
+
+        function showFeaturesPreview() {
+            // ВАЖНО: hideSplashIfReady() зовётся несколько раз (6 с, 20 с, onload).
+            // Без этого флага превью перезапускалось бы с первой сцены на каждом вызове.
+            if (previewShown) return;
+            let seen = '0';
+            try { seen = sessionStorage.getItem('shtabPreviewSeen') || '0'; } catch (e) {}
+            if (seen === '1') return;
+            const box = document.getElementById('features-preview');
+            if (!box) return;
+            previewShown = true;
+            buildFeaturesPreview();
+            buildPreviewViz();
+            box.classList.add('show');
+            startPreviewMatrix();
+            // Сначала отсчёт плёнки 3-2-1, и только потом первая сцена —
+            // иначе кинетика первой сцены проиграла бы за кадром.
+            // СТРАХОВКА: если Босс нажал «Пропустить» во время отсчёта —
+            // инструкцию НЕ перезапускаем (иначе плеер ожил бы после закрытия).
+            pvRunLeader(function () {
+                const b = document.getElementById('features-preview');
+                if (!b || !b.classList.contains('show')) return;
+                pvShow(0); pvLoop();
+                pvMusicStart();
+            });
+            // Управление с клавиатуры и свайпом — пока инструкция открыта.
+            if (!pvKeysOn) { document.addEventListener('keydown', pvOnKey); pvKeysOn = true; }
+            // Звук в браузере включается только после касания — ловим первое.
+            if (!pvAudioOn) { document.addEventListener('pointerdown', pvAudioUnlock); pvAudioOn = true; }
+            if (!pvSwipeOn) {
+                let tx = 0, ty = 0;
+                box.addEventListener('touchstart', (e) => {
+                    tx = e.touches[0].clientX; ty = e.touches[0].clientY;
+                }, { passive: true });
+                box.addEventListener('touchend', (e) => {
+                    const dx = e.changedTouches[0].clientX - tx;
+                    const dy = e.changedTouches[0].clientY - ty;
+                    if (Math.abs(dx) < 50 || Math.abs(dx) < Math.abs(dy)) return;   // это скролл, не свайп
+                    if (dx < 0) previewNext(); else previewPrev();
+                }, { passive: true });
+                pvSwipeOn = true;
+            }
+        }
+
+        // Эквалайзер под плеером — «звуковая дорожка» инструкции.
+        function buildPreviewViz() {
+            const viz = document.getElementById('pvViz');
+            if (!viz || viz.dataset.built) return;
+            for (let i = 0; i < 26; i++) {
+                const bar = document.createElement('i');
+                bar.style.animationDelay = (i * 0.06).toFixed(2) + 's';
+                bar.style.animationDuration = (0.7 + (i % 5) * 0.12).toFixed(2) + 's';
+                viz.appendChild(bar);
+            }
+            viz.dataset.built = '1';
+        }
+
+        // Отсчёт плёнки 3-2-1 перед началом — «кинозальный» старт.
+        // done() зовём, когда отсчёт закончился (или если элементов нет).
+        function pvRunLeader(done) {
+            const lead = document.getElementById('pvLeader');
+            const num = document.getElementById('pvLeaderNum');
+            if (!lead || !num) { if (done) done(); return; }
+            lead.style.display = 'flex';
+            lead.classList.remove('off');
+            let n = 3;
+            const pop = () => {
+                num.textContent = n;
+                num.style.animation = 'none';
+                void num.offsetWidth;
+                num.style.animation = '';
+            };
+            pop();
+            const t = setInterval(() => {
+                n--;
+                if (n <= 0) {
+                    clearInterval(t);
+                    lead.classList.add('off');
+                    setTimeout(() => { lead.style.display = 'none'; }, 600);
+                    if (done) done();
+                    return;
+                }
+                pop();
+            }, 700);
+        }
+
+        // Повторный показ инструкции по кнопке «🎬 Инструкция» из кадра.
+        // Сбрасываем оба «замка» (флаг показа и метку сессии) и запускаем заново.
+        function replayFeaturesPreview() {
+            if (pvHideTimer) { clearTimeout(pvHideTimer); pvHideTimer = null; }
+            previewShown = false;
+            try { sessionStorage.removeItem('shtabPreviewSeen'); } catch (e) {}
+            const box = document.getElementById('features-preview');
+            if (box) box.style.display = '';
+            showFeaturesPreview();
+        }
+
+        function closeFeaturesPreview() {
+            const box = document.getElementById('features-preview');
+            if (!box) return;
+            box.classList.remove('show');
+            pvPlaying = false;
+            // Гасим отсчёт плёнки, если Босс закрыл инструкцию во время 3-2-1.
+            const lead = document.getElementById('pvLeader');
+            if (lead) { lead.classList.add('off'); lead.style.display = 'none'; }
+            if (pvTick) { clearInterval(pvTick); pvTick = null; }
+            if (pvTypeTimer) { clearInterval(pvTypeTimer); pvTypeTimer = null; }
+            if (previewMatrix) { clearInterval(previewMatrix); previewMatrix = null; }
+            if (pvKeysOn) { document.removeEventListener('keydown', pvOnKey); pvKeysOn = false; }
+            if (pvAudioOn) { document.removeEventListener('pointerdown', pvAudioUnlock); pvAudioOn = false; }
+            pvMusicStop();
+            try { sessionStorage.setItem('shtabPreviewSeen', '1'); } catch (e) {}
+            pvHideTimer = setTimeout(() => { box.style.display = 'none'; }, 600);
         }
         // ТИХИЙ ЗАПУСК: оболочка обновилась сама (см. «ЖИВОЕ ОБНОВЛЕНИЕ ШТАБА») —
         // заставку не показываем вообще, чтобы Босс не видел перезагрузку.
