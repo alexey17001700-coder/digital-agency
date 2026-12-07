@@ -1517,6 +1517,16 @@ function typeMessage(fullText, sender, agentName, onComplete) {
         window.HackTerminal.feed(fullText);
         fullText = window.HackTerminal.chatOnly(fullText);
     }
+    if (!fullText || !String(fullText).trim()) {
+        console.warn('[typeMessage] ИИ вернул пустой ответ — показываю красную плашку');
+        const ediv = document.createElement('div'); ediv.className = 'chat-msg msg-' + sender;
+        const econtent = document.createElement('div');
+        econtent.innerHTML = '<div class="danger-link-badge">ОШИБКА: ИИ вернул пустой ответ</div>';
+        ediv.appendChild(econtent); chatContainer.appendChild(ediv);
+        chatContainer.scrollTop = chatContainer.scrollHeight;
+        if (onComplete) onComplete();
+        return;
+    }
     const div = document.createElement('div'); div.className = 'chat-msg msg-' + sender;
     const shareBtn = document.createElement('button'); shareBtn.className = 'share-btn'; shareBtn.innerText = '📤'; shareBtn.onclick = () => shareMessage(fullText); div.appendChild(shareBtn);
     if (sender === 'director') {
