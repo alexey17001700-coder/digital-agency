@@ -1564,7 +1564,7 @@ function typeMessage(fullText, sender, agentName, onComplete) {
         return;
     }
     
-    const perChar = cleanText.length > 500 ? 2.5 : 6; const chunk = cleanText.length > 500 ? 4 : 2; const stepMs = Math.max(8, perChar * chunk); 
+    const perChar = cleanText.length > 500 ? 8 : 12; const chunk = cleanText.length > 500 ? 2 : 1; const stepMs = Math.max(10, perChar * (chunk + 1)); 
     /* печать пачками: длинный отчёт не висит */
     
     function type() {
