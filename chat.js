@@ -1631,7 +1631,7 @@ async function runBackgroundTask(agentName, taskDescription) {
             // Учёт токенов делает перехватчик fetch в zveno_balance.js — РОВНО ОДИН раз.
             // Раньше здесь был ещё и явный zvenoAccount с ДРУГИМ текстом промпта:
             // подпись не совпадала, и фоновая задача списывалась ДВАЖДЫ.
-            if (data.choices && data.choices.length > 0) { const r = data.choices[0].message.content; typeMessage(r, 'director', agentName); addMessageToHistory(r, 'director', agentName); }
+            if (data.choices && data.choices.length > 0) { const r = String(data.choices[0].message.content || '').trim(); typeMessage(r, 'director', agentName); addMessageToHistory(r, 'director', agentName); }
         } catch(e) { console.error(e); }
         setAgentStatus(agentName, 'idle'); updateAgentStatus(agentName, 'free');
     }, 15000);
