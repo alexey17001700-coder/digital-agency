@@ -1567,6 +1567,9 @@ function typeMessage(fullText, sender, agentName, onComplete) {
         }
     }
     type();
+    /* МГНОВЕННОЕ ЗАВЕРШЕНИЕ ПЕЧАТИ (приказ Босса): клик/тап по сообщению
+       показывает весь текст сразу. Кнопки 📤/🔊 не трогаем. */
+    div.addEventListener('click', function(ev) { if (ev.target.closest('button')) return; i = cleanText.length; });
                                                                                                             }
 function parseAgentReplies(text) {
     const agentNames = Object.keys(AGENT_ICONS); const regex = /(?:^|\n)\s*(?:\*\*)?\[?([А-Яа-яA-Za-z\s]+)\]?(?:\*\*)?:\s*/g;
