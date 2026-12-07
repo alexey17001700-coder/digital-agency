@@ -1039,6 +1039,43 @@ async function executeTool(name: string, args: any): Promise<string> {
         // 🔒 Без учёта регистра: "Digital-Agency" и "digital-agency" — один и тот же репозиторий.
         const isProtected = targetRepo.toLowerCase() === REPO_NAME.toLowerCase();
 
+        if (name === "download_file_to_repo") {
+            const repo = targetRepo;
+            try {
+                // Скачиваем файл (таймаут 2 минуты — модели бывают крупные)
+                const res = await fetch(args.url, { signal: AbortSignal.timeout(120000) });
+                if (!res.ok) return `Ошибка скачивания: HTTP ${res.status}`;
+
+                const arrayBuffer = await res.arrayBuffer();
+                const uint8Array = new Uint8Array(arrayBuffer);
+                const len = uint8Array.byteLength;
+
+                // GitHub API принимает файлы только в Base64
+                let binary = "";
+                for (let i = 0; i < len; i++) {
+                    binary += String.fromCharCode(uint8Array[i]);
+                }
+                const base64Content = btoa(binary);
+
+                // Если файл уже есть — нужен его sha для перезаписи
+                const existing = await gitAPI(`contents/${args.path}`, "GET", null, repo);
+
+                const payload: any = {
+                    message: `Upload ${args.path} via AI`,
+                    content: base64Content,
+                    branch: "main"
+                };
+                if (existing && existing.sha) payload.sha = existing.sha;
+
+                const uploadRes = await gitAPI(`contents/${args.path}`, "PUT", payload, repo);
+                if (!uploadRes || !uploadRes.commit) throw new Error("GitHub не вернул commit");
+
+                return `Успех: файл ${args.path} (${(len / 1024 / 1024).toFixed(2)} МБ) скачан и загружен в репозиторий ${repo}.`;
+            } catch (e: any) {
+                return `Ошибка загрузки файла: ${e.message}`;
+            }
+        }
+
         if (name === "read_file") {
             if (!isReadAllowed(args.path)) return `Ошибка: чтение "${args.path}" запрещено.`;
             const content = await getFileContent(args.path, targetRepo);
