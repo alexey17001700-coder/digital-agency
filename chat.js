@@ -1551,7 +1551,7 @@ function typeMessage(fullText, sender, agentName, onComplete) {
     
     function type() {
         if (i < cleanText.length) { 
-            contentDiv.innerText = cleanText.substring(0, i + 1); 
+            i = Math.min(cleanText.length, i + chunk); contentDiv.innerText = cleanText.substring(0, i); 
             chatContainer.scrollTop = chatContainer.scrollHeight; 
             i++; 
             typingTimer = setTimeout(type, stepMs); 
