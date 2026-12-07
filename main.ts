@@ -1010,6 +1010,22 @@ const TOOLS = [
                 required: ["command"]
             }
         }
+    },
+    {
+        type: "function",
+        function: {
+            name: "download_file_to_repo",
+            description: "Скачивает файл по прямой ссылке из интернета и загружает его в указанный репозиторий GitHub.",
+            parameters: {
+                type: "object",
+                properties: {
+                    url: { type: "string", description: "Прямая ссылка на файл (например https://.../model.onnx)" },
+                    path: { type: "string", description: "Путь, куда сохранить файл в репозитории (например models/encoder.onnx)" },
+                    repo: { type: "string", description: "Имя репозитория (по умолчанию digital-agency)" }
+                },
+                required: ["url", "path"]
+            }
+        }
     }
 ];
 
