@@ -1546,7 +1546,7 @@ function typeMessage(fullText, sender, agentName, onComplete) {
 
     const { cleanText, dangerBadges } = processDangerTags(displayText); let i = 0;
     
-    const totalTimeMs = Math.max(500, cleanText.length * 4); 
+    const perChar = cleanText.length > 500 ? 2.5 : 6; const chunk = cleanText.length > 500 ? 4 : 2; const stepMs = Math.max(8, perChar * chunk); 
     const speed = totalTimeMs / cleanText.length;
     
     function type() {
