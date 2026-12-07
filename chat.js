@@ -1555,6 +1555,14 @@ function typeMessage(fullText, sender, agentName, onComplete) {
     }
 
     const { cleanText, dangerBadges } = processDangerTags(displayText); let i = 0;
+
+    if (!cleanText && !dangerBadges && !weatherCards.length) {
+        console.warn('[typeMessage] после чистки текст пуст — показываю красную плашку');
+        contentDiv.innerHTML = '<div class="danger-link-badge">ОШИБКА: ИИ вернул пустой ответ</div>';
+        chatContainer.scrollTop = chatContainer.scrollHeight;
+        if (onComplete) onComplete();
+        return;
+    }
     
     const perChar = cleanText.length > 500 ? 2.5 : 6; const chunk = cleanText.length > 500 ? 4 : 2; const stepMs = Math.max(8, perChar * chunk); 
     /* печать пачками: длинный отчёт не висит */
