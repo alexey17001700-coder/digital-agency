@@ -1551,10 +1551,10 @@ function typeMessage(fullText, sender, agentName, onComplete) {
     
     function type() {
         if (i < cleanText.length) { 
-            i = Math.min(cleanText.length, i + chunk); contentDiv.innerText = cleanText.substring(0, i); 
+            contentDiv.innerText = cleanText.substring(0, i + 1); 
             chatContainer.scrollTop = chatContainer.scrollHeight; 
             i++; 
-            typingTimer = setTimeout(type, speed); 
+            typingTimer = setTimeout(type, stepMs); 
         }
         else {
             try { contentDiv.innerHTML = marked.parse(cleanText); contentDiv.querySelectorAll('a').forEach(a => a.target = '_blank'); enhanceMediaInMessage(contentDiv); } catch(e) { contentDiv.innerText = cleanText; }
