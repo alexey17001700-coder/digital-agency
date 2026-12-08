@@ -3083,23 +3083,48 @@ async function getLastBuild(repo: string): Promise<{ hasCI: boolean; status: str
     }
 }
 
+// Ищем сборку ИМЕННО для нашего коммита (среди последних 30 прогонов)
+async function getBuildForSha(repo: string, sha: string): Promise<{ found: boolean; status: string; conclusion: string; url: string }> {
+    try {
+        const runs = await gitAPI("actions/runs?per_page=30&branch=main", "GET", null, repo);
+        if (!runs || !runs.workflow_runs || !runs.workflow_runs.length) return { found: false, status: "", conclusion: "", url: "" };
+        const run = runs.workflow_runs.find((r: any) => r.head_sha === sha);
+        if (!run) return { found: false, status: "", conclusion: "", url: "" };
+        return { found: true, status: run.status, conclusion: run.conclusion || "", url: run.html_url || "" };
+    } catch (_) {
+        return { found: false, status: "", conclusion: "", url: "" };
+    }
+}
+
 // Ждём сборку: опрос каждые intervalMin минут, БЕЗ максимума
 async function waitForBuild(repo: string, expectedSha: string, intervalMin: number): Promise<{ ok: boolean; url: string; conclusion: string }> {
     let lastStatus = "";
+    let notFoundTicks = 0;
     while (true) {
         const b = await getLastBuild(repo);
         if (!b.hasCI) return { ok: true, url: "", conclusion: "no-ci" };
-        // Сборка для нашего коммита ещё не появилась — ждём
-        if (expectedSha && b.sha && b.sha !== expectedSha) {
+
+        // Ищем сборку именно для нашего коммита
+        const mine = await getBuildForSha(repo, expectedSha);
+        if (mine.found) {
+            if (mine.status === "completed") {
+                return { ok: mine.conclusion === "success", url: mine.url, conclusion: mine.conclusion };
+            }
+            if (mine.status !== lastStatus) {
+                lastStatus = mine.status;
+                await notifyBoss(`⏳ [Планировщик] ${repo}: сборка ${mine.status}, ждём (опрос каждые ${intervalMin} мин)...`);
+            }
             await new Promise(r => setTimeout(r, intervalMin * 60000));
             continue;
         }
-        if (b.status === "completed") {
-            return { ok: b.conclusion === "success", url: b.url, conclusion: b.conclusion };
-        }
-        if (b.status !== lastStatus) {
-            lastStatus = b.status;
-            await notifyBoss(`⏳ [Планировщик] ${repo}: сборка ${b.status}, ждём (опрос каждые ${intervalMin} мин)...`);
+
+        // Нашей сборки нет. Если последняя сборка уже завершена и она для ДРУГОГО коммита —
+        // значит наш коммит не запустил сборку. Ждём 2 тика, потом считаем по факту коммита.
+        if (b.status === "completed" && b.sha && b.sha !== expectedSha) {
+            notFoundTicks++;
+            if (notFoundTicks >= 2) {
+                return { ok: true, url: b.url, conclusion: "no-build-for-commit" };
+            }
         }
         await new Promise(r => setTimeout(r, intervalMin * 60000));
     }
