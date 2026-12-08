@@ -2394,13 +2394,13 @@ async function sendMessage(overrideText = null, isKick = false) {
                 // («сисадмин», «управляешь кодом», «Архитектор») её триггерит. Для неё — нейтральный текст.
                 // 🅰️ Zveno и остальные — боевой SYSTEM_PROMPT без изменений.
                 const isGigaChatTurn = !duetTurn && String(modelToUse).indexOf('gigachat') !== -1;
-                /* --- 🟣 GIGACHAT РАБОТАЕТ КАК АРХИТЕКТОР (приказ Босса) ---
-                   GigaChat больше НЕ получает нейтральный промпт: ему уходит ТОТ ЖЕ
-                   боевой SYSTEM_PROMPT, что и Zveno, вместе с памятью о Боссе и
-                   инструкциями агентов. Инструменты у него свои — формат Сбера
-                   (functions / function_call), сервер вызывает их сам.
-                   isGigaChatTurn оставлен для совместимости (в логике не участвует). */
-                let finalPrompt = SYSTEM_PROMPT;
+                /* --- 🟣 GIGACHAT ПОЛУЧАЕТ СВОЙ ПРОМПТ (приказ Босса) ---
+                   GigaChat-2-Max триггерится боевым промптом («Архитектор Штаба»,
+                   «сисадмин», капс-запреты). Ему уходит ОТДЕЛЬНЫЙ GIGACHAT_PROMPT —
+                   то же ядро (точность, порядок работы, защита), но без триггеров и
+                   с разжёванной таблицей инструментов. Zveno работает на боевом
+                   SYSTEM_PROMPT без изменений. Промпты физически не смешиваются. */
+                let finalPrompt = isGigaChatTurn ? GIGACHAT_PROMPT : SYSTEM_PROMPT;
                 {
                     if (bossMemory && bossMemory !== "Босс.") finalPrompt += `\n\nПАМЯТЬ О БОССЕ: ${bossMemory}`;
 
