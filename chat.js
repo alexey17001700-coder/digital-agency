@@ -1945,6 +1945,34 @@ async function checkServerBuild() {
     } catch (e) {}
 }
 function startUpdateWatch() { stopUpdateWatch(); checkServerBuild(); updateWatchTimer = setInterval(checkServerBuild, UPDATE_CHECK_MS); }
+
+/* 📨 ИНБОКС ПЛАНИРОВЩИКА — серверные отчёты в ОСНОВНОЙ чат Штаба.
+   История чата живёт в localStorage браузера, сервер в неё писать не может.
+   Поэтому chat.js сам опрашивает /api/chat_inbox и рисует новые отчёты.
+   Дублей нет: id каждого отчёта запоминается в localStorage (shtabInboxSeen). */
+let inboxSeen = [];
+try { inboxSeen = JSON.parse(localStorage.getItem('shtabInboxSeen') || '[]'); } catch (e) {}
+async function pollChatInbox() {
+    try {
+        const r = await fetch(PROXY + '/api/chat_inbox', { cache: 'no-store' });
+        if (!r.ok) return;
+        const d = await r.json();
+        if (!d || !d.messages || !d.messages.length) return;
+        let added = false;
+        for (const m of d.messages) {
+            if (inboxSeen.indexOf(m.id) !== -1) continue;
+            if (!allChats[currentChatId]) break;   // нет открытого чата — не теряем отчёт
+            inboxSeen.push(m.id);
+            addMessageToHistory(m.text, 'director', m.from || 'Планировщик');
+            renderMessage(m.text, 'director', m.from || 'Планировщик');
+            added = true;
+        }
+        if (inboxSeen.length > 200) inboxSeen = inboxSeen.slice(-200);
+        try { localStorage.setItem('shtabInboxSeen', JSON.stringify(inboxSeen)); } catch (e) {}
+        if (added) chatContainer.scrollTop = chatContainer.scrollHeight;
+    } catch (e) {}
+}
+setInterval(pollChatInbox, 15000);
 function stopUpdateWatch() { if (updateWatchTimer) { clearInterval(updateWatchTimer); updateWatchTimer = null; } }
 
 function kickAI(agentName) {
