@@ -3205,6 +3205,14 @@ async function runScheduler() {
             }
         }
 
+        // ===== 2. ЕСТЬ ЗАДАЧА В РАБОТЕ? ЖДЁМ (строго по одной) =====
+        for (const repo of SCHEDULER_REPOS) {
+            const busyFile = await gitAPI("contents/_TASKS.json", "GET", null, repo);
+            if (!busyFile || !busyFile.content) continue;
+            const busyData = JSON.parse(b64DecodeUnicode(busyFile.content));
+            if (busyData.tasks.some((t: any) => t.status === "in_progress")) return;
+        }
+
         // ===== 3. ИЩЕМ ЗАДАЧУ ПО КУРСОРУ (по кругу, FIFO по created_at) =====
         const n = SCHEDULER_REPOS.length;
         for (let i = 0; i < n; i++) {
