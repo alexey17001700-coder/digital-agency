@@ -3005,7 +3005,24 @@ let isSchedulerRunning = false;
 // История основного чата живёт в браузере (localStorage: shtabAllChats),
 // сервер в неё писать не может. Поэтому сервер кладёт отчёт в очередь,
 // а chat.js забирает её через GET /api/chat_inbox и рисует в ленте.
-const CHAT_INBOX: { id: string; t: string; text: string; from: string }[] = [];
+const CHAT_INBOX_FILE = Deno.env.get("CHAT_INBOX_FILE") || "/root/chat_inbox.json";
+let CHAT_INBOX: { id: string; t: string; text: string; from: string }[] = [];
+
+async function loadChatInbox(): Promise<void> {
+    try {
+        const raw = await Deno.readTextFile(CHAT_INBOX_FILE);
+        const parsed = JSON.parse(raw);
+        if (Array.isArray(parsed)) CHAT_INBOX = parsed;
+    } catch (_e) { /* файла ещё нет — стартуем с пустой очереди */ }
+}
+
+async function saveChatInbox(): Promise<void> {
+    try {
+        await Deno.writeTextFile(CHAT_INBOX_FILE, JSON.stringify(CHAT_INBOX, null, 2));
+    } catch (e) { console.error("chat_inbox write error:", e); }
+}
+
+await loadChatInbox();
 
 async function notifyBoss(message: string) {
     try {
@@ -3016,6 +3033,7 @@ async function notifyBoss(message: string) {
             from: "Планировщик"
         });
         if (CHAT_INBOX.length > 100) CHAT_INBOX.splice(0, CHAT_INBOX.length - 100);
+        await saveChatInbox();
         console.log("[notifyBoss]", message);
     } catch (e) { console.error("Notify error:", e); }
 }
