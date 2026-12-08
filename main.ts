@@ -2751,6 +2751,11 @@ Deno.serve(async (request) => {
         return await handleVideoSearch(request);
     }
 
+    // 📨 ИНБОКС ЧАТА — chat.js забирает отсюда отчёты планировщика
+    if (new URL(request.url).pathname === "/api/chat_inbox") {
+        return json({ success: true, messages: CHAT_INBOX });
+    }
+
     /* 🌐 GET БОЛЬШЕ НЕ ОТДАЁТ 405 (был источник путаницы при проверке озвучки).
        GET /tts?text=Привет — сервер сразу отдаёт mp3: удобно проверить в браузере.
        GET /tts без текста — короткий JSON «сервер жив, озвучка на месте».
