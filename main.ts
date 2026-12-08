@@ -3180,35 +3180,36 @@ async function runScheduler() {
     if (isSchedulerRunning) return;
     isSchedulerRunning = true;
     try {
-        // ===== СТРОГАЯ ОЧЕРЕДЬ: одна задача за раз =====
-        // Если хоть где-то есть задача в работе — новую НЕ берём.
+        // ===== 1. ЕСТЬ ЗАДАЧА В РАБОТЕ? ЖДЁМ =====
         for (const repo of SCHEDULER_REPOS) {
             const busyFile = await gitAPI("contents/_TASKS.json", "GET", null, repo);
             if (!busyFile || !busyFile.content) continue;
             const busyData = JSON.parse(b64DecodeUnicode(busyFile.content));
-            let busyChanged = false;
-            let busy = false;
-            for (const t of busyData.tasks) {
-                if (t.status !== "in_progress") continue;
-                // Зависшую задачу (>20 мин) закрываем и занятостью НЕ считаем
-                if (t.started_at && (Date.now() - new Date(t.started_at).getTime()) / 60000 > 20) {
-                    t.status = "failed";
-                    busyChanged = true;
-                    await notifyBoss(`❌ Задача ${t.id} повисла (таймаут 20 минут). Скорее всего, ИИ не справился или упал.`);
-                    continue;
+            if (busyData.tasks.some((t: any) => t.status === "in_progress")) return;
+        }
+
+        // ===== 2. РАЗ В 15 МИНУТ: ПРОВЕРЯЕМ ЗАБЛОКИРОВАННЫЕ РЕПО =====
+        if (Date.now() - lastBlockedCheck > 15 * 60000) {
+            lastBlockedCheck = Date.now();
+            await saveSchedulerState();
+            for (const repo of SCHEDULER_REPOS) {
+                const bf = await gitAPI("contents/_TASKS.json", "GET", null, repo);
+                if (!bf || !bf.content) continue;
+                const bd = JSON.parse(b64DecodeUnicode(bf.content));
+                const blockedTasks = bd.tasks.filter((t: any) => t.blocked === true);
+                if (!blockedTasks.length) continue;
+                const b = await getLastBuild(repo);
+                if (b.hasCI && b.status === "completed" && b.conclusion === "success") {
+                    for (const t of blockedTasks) t.blocked = false;
+                    await gitAPI("contents/_TASKS.json", "PUT", {
+                        message: "Scheduler: unblock repo (build success)",
+                        content: b64EncodeUnicode(JSON.stringify(bd, null, 2)),
+                        branch: "main",
+                        sha: bf.sha
+                    }, repo);
+                    await notifyBoss(`🔓 [Планировщик] Репозиторий ${repo} разблокирован — сборка успешна.`);
                 }
-                busy = true;
-                break;
             }
-            if (busyChanged) {
-                await gitAPI("contents/_TASKS.json", "PUT", {
-                    message: "Scheduler: timeout failed",
-                    content: b64EncodeUnicode(JSON.stringify(busyData, null, 2)),
-                    branch: "main",
-                    sha: busyFile.sha
-                }, repo);
-            }
-            if (busy) return; // очередь занята — ждём, пока Ишка закончит
         }
 
         for (const repo of SCHEDULER_REPOS) {
