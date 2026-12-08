@@ -850,7 +850,7 @@ const TOOLS = [
         type: "function",
         function: {
             name: "list_github_repos",
-            description: "Возвращает список всех репозиториев пользователя на GitHub.",
+            description: "Возвращает список ВСЕХ репозиториев пользователя на GitHub (имена и описания). НЕ ПУТАЙ с list_repo_files — тот отдаёт файлы ВНУТРИ одного репозитория. Просят «список репозиториев» — вызывай ЭТОТ инструмент.",
             parameters: { type: "object", properties: {} }
         }
     },
