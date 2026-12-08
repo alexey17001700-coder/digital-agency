@@ -1546,7 +1546,7 @@ async function callZvenoAI(messages: any[], userKeys: any = {}, isBoss: boolean 
     if (!apiKey) throw new Error("ZVENO_API_KEY не задан на сервере (/root/.env)");
 
     const codeWord = String((userKeys && (userKeys.architectKey || userKeys.zveno)) || "").trim();
-    zlog(`[ZVENO] канал Архитектора, модель ${ZVENO_MODEL}, ключ: серверный${codeWord ? ` (кодовое слово: ${codeWord.toLowerCase() === ZVENO_CODE_WORD ? "верное" : "иное"})` : ""}`);
+    zlog(`[ZVENO] канал Архитектора, модель ${ZVENO_MODEL}, ключ: серверный${codeWord ? ` (кодовое слово: ${ZVENO_CODE_WORD && codeWord.toLowerCase() === ZVENO_CODE_WORD ? "верное" : "иное"})` : ""}`);
 
     const activeModel = ZVENO_MODEL;
     const activeTools: any[] = TOOLS;
