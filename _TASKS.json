@@ -1,3 +1,12 @@
 {
-  "tasks": []
+  "tasks": [
+    {
+      "id": "task_1796763454661",
+      "created_at": "2026-12-08T20:57:34.661Z",
+      "execute_at": "2026-12-08T20:59:34.661Z",
+      "status": "pending",
+      "task_text": "Проверить, что файл test_planner.txt существует, и вывести в чат 'Тест планировщика пройден'",
+      "target_repo": "digital-agency"
+    }
+  ]
 }
