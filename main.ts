@@ -3095,7 +3095,13 @@ async function runScheduler() {
                 if (task.status === "pending" && new Date(task.execute_at) <= new Date()) {
                     task.status = "in_progress";
                     task.started_at = new Date().toISOString();
-                    changed = true;
+                    // ВАЖНО: сохраняем статус ДО запроса в API, чтобы задача не была взята повторно
+                    await gitAPI("contents/_TASKS.json", "PUT", {
+                        message: "Scheduler: take task",
+                        content: b64EncodeUnicode(JSON.stringify(data, null, 2)),
+                        branch: "main",
+                        sha: file.sha
+                    }, repo);
                     await notifyBoss(`⏳ [Планировщик] Взял задачу в ${repo}: ${task.task_text}`);
 
                     // Запускаем ИИ асинхронно, чтобы не блокировать цикл
@@ -3115,6 +3121,7 @@ async function runScheduler() {
                             if (f) await gitAPI("contents/_TASKS.json", "PUT", { message: "Scheduler error", content: b64EncodeUnicode(JSON.stringify(data, null, 2)), branch: "main", sha: f.sha }, repo);
                         }
                     })();
+                    return; // строгая очередь: одну задачу за раз
                 }
             }
             if (changed) {
