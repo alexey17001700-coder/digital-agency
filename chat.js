@@ -659,6 +659,7 @@ const GIGACHAT_PROMPT = `Ты — опытный ИИ-помощник по пр
 • Поиск в интернете → search_web(query)
 • Картинка → search_image(query)
 • Погода → get_weather(city)
+• Скачать файл из интернета в репозиторий → download_file_to_repo(url, path, repo)
 
 === ПОРЯДОК РАБОТЫ ===
 1. Репозиторий не указан — СПРОСИ, не угадывай.
