@@ -1511,7 +1511,8 @@ if (name === "create_github_repo") {
                     sha = file.sha;
                 }
                 const now = new Date();
-                const executeAt = new Date(now.getTime() + delay * 60000).toISOString();
+                const nowMs = Date.now();
+                const executeAt = new Date(nowMs + (delay * 60 * 1000)).toISOString();
                 data.tasks.push({
                     id: "task_" + Date.now(),
                     created_at: now.toISOString(),
