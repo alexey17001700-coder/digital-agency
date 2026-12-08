@@ -3180,15 +3180,8 @@ async function runScheduler() {
     if (isSchedulerRunning) return;
     isSchedulerRunning = true;
     try {
-        // ===== 1. ЕСТЬ ЗАДАЧА В РАБОТЕ? ЖДЁМ =====
-        for (const repo of SCHEDULER_REPOS) {
-            const busyFile = await gitAPI("contents/_TASKS.json", "GET", null, repo);
-            if (!busyFile || !busyFile.content) continue;
-            const busyData = JSON.parse(b64DecodeUnicode(busyFile.content));
-            if (busyData.tasks.some((t: any) => t.status === "in_progress")) return;
-        }
-
-        // ===== 2. РАЗ В 15 МИНУТ: ПРОВЕРЯЕМ ЗАБЛОКИРОВАННЫЕ РЕПО =====
+        // ===== 1. РАЗ В 15 МИНУТ: ПРОВЕРЯЕМ ЗАБЛОКИРОВАННЫЕ РЕПО =====
+        // ВАЖНО: работает ВСЕГДА, даже когда задача в работе (независимая проверка)
         if (Date.now() - lastBlockedCheck > 15 * 60000) {
             lastBlockedCheck = Date.now();
             await saveSchedulerState();
