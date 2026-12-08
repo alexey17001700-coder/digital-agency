@@ -1507,7 +1507,7 @@ if (name === "create_github_repo") {
                 let data: any = { tasks: [] };
                 let sha = "";
                 if (file && file.content) {
-                    data = JSON.parse(atob(file.content.replace(/\n/g, "")));
+                    data = JSON.parse(b64DecodeUnicode(file.content));
                     sha = file.sha;
                 }
                 const now = new Date();
