@@ -6,7 +6,7 @@
 
 > Файл-память. Архитектор читает тихо, Боссу не пересказывает.
 > Обновлять при добавлении/удалении файлов.
-> **Последняя сверка с фактом:** 29 репозиториев, все проверены инструментом.
+> **Последняя сверка с фактом:** 28 репозиториев, все проверены инструментом.
 
 ---
 
@@ -101,19 +101,14 @@
 - `index.html`
 - `pubspec.yaml`
 
-## 6. Okna — ОКНА
-- `.gitignore`
-- `README.md`
-- `pubspec.yaml`
-
-## 7. shtab_watchdog — СТОРОЖ ШТАБА
+## 6. shtab_watchdog — СТОРОЖ ШТАБА
 - `README.md`
 - `icon.svg`
 - `index.html`
 - `manifest.json`
 - `sw.js`
 
-## 8. nexus_space — КОСМОС (игра)
+## 7. nexus_space — КОСМОС (игра)
 - `README.md`
 - `game.js`
 - `index.html`
@@ -121,23 +116,17 @@
 - `sw.js`
 - `version.json`
 
-## 9. racing_game — ГОНКИ
+## 8. racing_game — ГОНКИ
 - `README.md`
 - `index.html`
 
-## 10. almas_voice_math — ГОЛОС ИЗ МАТЕМАТИКИ (формантный синтез)
+## 9. almas_voice_math — ГОЛОС ИЗ МАТЕМАТИКИ (формантный синтез)
 - `README.md`
 - `index.html`
 - `script.js` — формантный синтез (модель Клатта, 5 формант, импульс Розенберга)
 - `style.css`
 
-## 11. almas_asset_lab — ГЕНЕРАТОР АССЕТОВ
-- `README.md`
-- `index.html`
-- `script.js` — генерация иконок (Canvas), текстур (шум Перлина), звуков (WAV)
-- `style.css`
-
-## 12. nexus_voice_ball — ГОВОРЯЩИЙ ШАР (распознавание речи + ИИ)
+## 10. nexus_voice_ball — ГОВОРЯЩИЙ ШАР (распознавание речи + ИИ)
 - `README.md`
 - `brain.js` — мозги: API Штаба (DeepSeek/Zveno) + скриптовые ответы
 - `index.html`
@@ -146,20 +135,20 @@
 - `version.json` — счётчик версии
 - `windows.js`
 
-## 13. almas_visual_lab — ВИЗУАЛЬНАЯ ЛАБОРАТОРИЯ
+## 11. almas_visual_lab — ВИЗУАЛЬНАЯ ЛАБОРАТОРИЯ
 - `README.md`
 - `index.html`
 - `script.js`
 - `style.css`
 
-## 14. architect_body — АРХИТЕКТОР В ТЕЛЕ (человечек)
+## 12. architect_body — АРХИТЕКТОР В ТЕЛЕ (человечек)
 - `README.md` — «Архитектор в теле: он управляет человеческой фигурой, думает и говорит»
 - `body.js` — тело, физика, предметы, ходьба
 - `chat.js` — промпт и логика общения
 - `index.html`
 - `style.css`
 
-## 15. washer_repair — РЕМОНТ СТИРАЛЬНЫХ МАШИН
+## 13. washer_repair — РЕМОНТ СТИРАЛЬНЫХ МАШИН
 - `README.md`
 - `door.html` — дверца
 - `drum.html` — барабан
@@ -171,23 +160,23 @@
 - `pump.html` — насос
 - `style.css`
 
-## 16. creative_calc — КРЕАТИВНЫЙ КАЛЬКУЛЯТОР
+## 14. creative_calc — КРЕАТИВНЫЙ КАЛЬКУЛЯТОР
 - `README.md`
 - `index.html`
 
-## 17. shtab_zamer — ЗАМЕР
-- `README.md`
-- `app.js`
-- `index.html`
-- `style.css`
-
-## 18. shtab_console — КОНСОЛЬ
+## 15. shtab_zamer — ЗАМЕР
 - `README.md`
 - `app.js`
 - `index.html`
 - `style.css`
 
-## 19. shtab_defense — ЗАЩИТА (ПРИВАТНЫЙ)
+## 16. shtab_console — КОНСОЛЬ
+- `README.md`
+- `app.js`
+- `index.html`
+- `style.css`
+
+## 17. shtab_defense — ЗАЩИТА (ПРИВАТНЫЙ)
 - `README.md`
 - `caddy_hardened.txt` — усиленный конфиг Caddy
 - `defense.sh`
@@ -197,16 +186,16 @@
 - `ids.sh` — система обнаружения вторжений
 - `monitor.sh`
 
-## 20. hacker_vs_hq — ХАКЕР ПРОТИВ ШТАБА (игра)
+## 18. hacker_vs_hq — ХАКЕР ПРОТИВ ШТАБА (игра)
 - `README.md`
 - `game.js`
 - `index.html`
 - `style.css`
 
-## 21. hacker_duel — ДУЭЛЬ ХАКЕРОВ
+## 19. hacker_duel — ДУЭЛЬ ХАКЕРОВ
 - `README.md`
 
-## 22. metr_reminder — НАПОМИНАНИЕ (PWA)
+## 20. metr_reminder — НАПОМИНАНИЕ (PWA)
 - `README.md`
 - `app.js`
 - `icon.svg`
@@ -215,15 +204,15 @@
 - `style.css`
 - `sw.js`
 
-## 23. wlupidolbuilder — СБОРЩИК
+## 21. wlupidolbuilder — СБОРЩИК
 - `README.md`
 - `index.html`
 
-## 24. site_builder — КОНСТРУКТОР САЙТОВ
+## 22. site_builder — КОНСТРУКТОР САЙТОВ
 - `README.md`
 - `index.html`
 
-## 25. nexus_ai_control — УПРАВЛЕНИЕ ИИ (Capacitor)
+## 23. nexus_ai_control — УПРАВЛЕНИЕ ИИ (Capacitor)
 - `BUILD_LOG.md`
 - `ERROR_LOG.md`
 - `PLAN.md`
@@ -234,19 +223,19 @@
 - `manifest.json`
 - `package.json`
 
-## 26. git_radar — ГИТ-РАДАР
+## 24. git_radar — ГИТ-РАДАР
 - `DIALOG_LOG.md`
 - `LOCK_RULE.md`
 - `README.md`
 - `index.html`
 
-## 27. ac_site — САЙТ КОНДИЦИОНЕРОВ
+## 25. ac_site — САЙТ КОНДИЦИОНЕРОВ
 - `README.md`
 - `admin.js` — админка
 - `content.json` — контент
 - `index.html`
 
-## 28. 3d_chess_knights — 3D ШАХМАТЫ (кони)
+## 26. 3d_chess_knights — 3D ШАХМАТЫ (кони)
 - `README.md`
 - `ai.js` — ИИ
 - `ai_worker.js` — воркер ИИ
@@ -258,12 +247,15 @@
 - `sound.js` — звук
 - `style.css`
 
-## 29. chess_app — ШАХМАТЫ
+## 27. chess_app — ШАХМАТЫ
 - `CHESS_CONTEXT.md`
 - `README.md`
 - `chess.js`
 - `index.html`
 - `style.css`
+
+## 28. card_game — КАРТОЧНАЯ ИГРА
+- `README.md`
 
 ---
 
@@ -274,4 +266,4 @@ Termux → Ubuntu. Штаб :8000, Чат :8001, Caddy :8443 (SSL, DuckDNS). syn
 
 ## 📌 ИСТОРИЯ УДАЛЁННЫХ РЕПОЗИТОРИЕВ
 Эти были в старой карте, но **больше не существуют** (проверено инструментом):
-`window_measure_pro` · `nexus_snake` · `shtab-site` · `nexus_trader` · `trading_terminal` · `nexus_trade` · `trade_bot` · `trading_sim` · `nexus_bot` · `nexus_calc` · `test_access_repo_xyz`
+`Okna` · `almas_asset_lab` · `window_measure_pro` · `nexus_snake` · `shtab-site` · `nexus_trader` · `trading_terminal` · `nexus_trade` · `trade_bot` · `trading_sim` · `nexus_bot` · `nexus_calc` · `test_access_repo_xyz`
