@@ -1540,7 +1540,7 @@ async function runVisionTest(userKey: string = ""): Promise<string> {
 async function callZvenoAI(messages: any[], userKeys: any = {}, isBoss: boolean = false): Promise<string> {
     /* 🅰️ КАНАЛ ZVENO — ЛИНЕЙНО, БЕЗ ПЕРЕБОРА И БЕЗ РЕЗЕРВОВ.
        Ключ ВСЕГДА серверный: ZVENO_API_KEY из /root/.env. В коде ключей НЕТ.
-       Босс в Штабе вводит кодовое слово ("zveno") — оно лишь подтверждает
+       Босс в Штабе вводит кодовое слово — оно лишь подтверждает
        вход в канал; реальный ключ подставляет сервер. */
     const apiKey = Deno.env.get("ZVENO_API_KEY");
     if (!apiKey) throw new Error("ZVENO_API_KEY не задан на сервере (/root/.env)");
