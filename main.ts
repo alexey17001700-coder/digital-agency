@@ -3115,7 +3115,10 @@ async function setTaskStatus(repo: string, taskId: string, status: string, block
         if (!t) return;
         t.status = status;
         t.finished_at = new Date().toISOString();
-        if (blocked) t.blocked = true;
+        if (blocked) {
+            t.blocked = true;
+            t.blocked_sha = await getLastCommitSha(repo);
+        }
         await gitAPI("contents/_TASKS.json", "PUT", {
             message: `Scheduler: ${status}`,
             content: b64EncodeUnicode(JSON.stringify(d, null, 2)),
