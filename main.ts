@@ -1029,6 +1029,52 @@ const TOOLS = [
                 required: ["url", "path"]
             }
         }
+    },
+    {
+        type: "function",
+        function: {
+            name: "schedule_task",
+            description: "Ставит задачу в очередь на выполнение через N минут.",
+            parameters: {
+                type: "object",
+                properties: {
+                    delay_minutes: { type: "number", description: "Через сколько минут выполнить" },
+                    task_text: { type: "string", description: "Текст задачи" },
+                    target_repo: { type: "string", description: "Репозиторий, где выполнять" }
+                },
+                required: ["delay_minutes", "task_text", "target_repo"]
+            }
+        }
+    },
+    {
+        type: "function",
+        function: {
+            name: "get_tasks",
+            description: "Возвращает список активных задач из _TASKS.json.",
+            parameters: {
+                type: "object",
+                properties: {
+                    target_repo: { type: "string" }
+                },
+                required: ["target_repo"]
+            }
+        }
+    },
+    {
+        type: "function",
+        function: {
+            name: "update_task",
+            description: "Обновляет статус задачи в _TASKS.json.",
+            parameters: {
+                type: "object",
+                properties: {
+                    task_id: { type: "string" },
+                    status: { type: "string", description: "pending, in_progress, success, failed" },
+                    target_repo: { type: "string" }
+                },
+                required: ["task_id", "status", "target_repo"]
+            }
+        }
     }
 ];
 
