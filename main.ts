@@ -1510,7 +1510,7 @@ if (name === "create_github_repo") {
                     task_text: args.task_text,
                     target_repo: repo
                 });
-                await gitAPI("contents/_TASKS.json", "PUT", { message: "Add task", content: btoa(JSON.stringify(data, null, 2)), branch: "main", sha: sha || undefined }, repo);
+                await gitAPI("contents/_TASKS.json", "PUT", { message: "Add task", content: b64EncodeUnicode(JSON.stringify(data, null, 2)), branch: "main", sha: sha || undefined }, repo);
                 return `Задача добавлена в ${repo}. Выполнить в ${executeAt}`;
             } catch (e: any) { return `Ошибка: ${e.message}`; }
         }
