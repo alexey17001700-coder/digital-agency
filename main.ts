@@ -2634,6 +2634,11 @@ Deno.serve(async (request) => {
         return await handleGitHubProxy(request);
     }
 
+    // 🎬 ВИДЕО-ПРОКСИ (Rutube) — для окон nexus_voice_ball
+    if (new URL(request.url).pathname.startsWith("/api/video/")) {
+        return await handleVideoSearch(request);
+    }
+
     /* 🌐 GET БОЛЬШЕ НЕ ОТДАЁТ 405 (был источник путаницы при проверке озвучки).
        GET /tts?text=Привет — сервер сразу отдаёт mp3: удобно проверить в браузере.
        GET /tts без текста — короткий JSON «сервер жив, озвучка на месте».
