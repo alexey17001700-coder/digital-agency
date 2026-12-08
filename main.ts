@@ -3000,9 +3000,21 @@ async function runScheduler() {
             let changed = false;
 
             for (const task of data.tasks) {
+                // ЗАЩИТА ОТ ЗАВИСАНИЙ: задача в работе дольше 20 минут → failed
+                if (task.status === "in_progress" && task.started_at) {
+                    const ageMin = (Date.now() - new Date(task.started_at).getTime()) / 60000;
+                    if (ageMin > 20) {
+                        task.status = "failed";
+                        changed = true;
+                        await notifyBoss(`❌ Задача ${task.id} повисла (таймаут 20 минут). Скорее всего, ИИ не справился или упал.`);
+                        continue;
+                    }
+                }
+
                 // Если задача ждет и время пришло
                 if (task.status === "pending" && new Date(task.execute_at) <= new Date()) {
                     task.status = "in_progress";
+                    task.started_at = new Date().toISOString();
                     changed = true;
                     await notifyBoss(`⏳ [Планировщик] Взял задачу в ${repo}: ${task.task_text}`);
 
