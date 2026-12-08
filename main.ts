@@ -1536,7 +1536,7 @@ if (name === "create_github_repo") {
                 const task = data.tasks.find((t: any) => t.id === args.task_id);
                 if (!task) return "Задача не найдена.";
                 task.status = args.status;
-                await gitAPI("contents/_TASKS.json", "PUT", { message: "Update task", content: btoa(JSON.stringify(data, null, 2)), branch: "main", sha: file.sha }, repo);
+                await gitAPI("contents/_TASKS.json", "PUT", { message: "Update task", content: b64EncodeUnicode(JSON.stringify(data, null, 2)), branch: "main", sha: file.sha }, repo);
                 return `Статус задачи ${args.task_id} обновлен на ${args.status}`;
             } catch (e: any) { return `Ошибка: ${e.message}`; }
         }
