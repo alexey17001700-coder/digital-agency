@@ -4,9 +4,10 @@
       "id": "task_1796763454661",
       "created_at": "2026-12-08T20:57:34.661Z",
       "execute_at": "2026-12-08T20:59:34.661Z",
-      "status": "pending",
-      "task_text": "Проверить, что файл test_planner.txt существует, и вывести в чат 'Тест планировщика пройден'",
-      "target_repo": "digital-agency"
+      "status": "in_progress",
+      "task_text": "ÐÑÐ¾Ð²ÐµÑÐ¸ÑÑ, ÑÑÐ¾ ÑÐ°Ð¹Ð» test_planner.txt ÑÑÑÐµÑÑÐ²ÑÐµÑ, Ð¸ Ð²ÑÐ²ÐµÑÑÐ¸ Ð² ÑÐ°Ñ 'Ð¢ÐµÑÑ Ð¿Ð»Ð°Ð½Ð¸ÑÐ¾Ð²ÑÐ¸ÐºÐ° Ð¿ÑÐ¾Ð¹Ð´ÐµÐ½'",
+      "target_repo": "digital-agency",
+      "started_at": "2026-12-08T20:59:58.536Z"
     }
   ]
 }
