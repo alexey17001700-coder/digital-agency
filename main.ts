@@ -2751,9 +2751,16 @@ Deno.serve(async (request) => {
         return await handleVideoSearch(request);
     }
 
-    // 📨 ИНБОКС ЧАТА — chat.js забирает отсюда отчёты планировщика
+    // 📨 ИНБОКС ЧАТА — chat.js забирает отсюда отчёты планировщика.
+    // Читаем из файла-очереди: переживает перезапуск сервера.
     if (new URL(request.url).pathname === "/api/chat_inbox") {
-        return json({ success: true, messages: CHAT_INBOX });
+        try {
+            const raw = await Deno.readTextFile(CHAT_INBOX_FILE);
+            const parsed = JSON.parse(raw);
+            return json({ success: true, messages: Array.isArray(parsed) ? parsed : [] });
+        } catch (_e) {
+            return json({ success: true, messages: CHAT_INBOX });
+        }
     }
 
     /* 🌐 GET БОЛЬШЕ НЕ ОТДАЁТ 405 (был источник путаницы при проверке озвучки).
