@@ -3212,65 +3212,42 @@ async function runScheduler() {
             }
         }
 
-        for (const repo of SCHEDULER_REPOS) {
+        // ===== 3. ИЩЕМ ЗАДАЧУ ПО КУРСОРУ (по кругу, FIFO по created_at) =====
+        const n = SCHEDULER_REPOS.length;
+        for (let i = 0; i < n; i++) {
+            const idx = (schedulerCursor + i) % n;
+            const repo = SCHEDULER_REPOS[idx];
             const file = await gitAPI("contents/_TASKS.json", "GET", null, repo);
             if (!file || !file.content) continue;
             const data = JSON.parse(b64DecodeUnicode(file.content));
-            let changed = false;
 
-            for (const task of data.tasks) {
-                // ЗАЩИТА ОТ ЗАВИСАНИЙ: задача в работе дольше 20 минут → failed
-                if (task.status === "in_progress" && task.started_at) {
-                    const ageMin = (Date.now() - new Date(task.started_at).getTime()) / 60000;
-                    if (ageMin > 20) {
-                        task.status = "failed";
-                        changed = true;
-                        await notifyBoss(`❌ Задача ${task.id} повисла (таймаут 20 минут). Скорее всего, ИИ не справился или упал.`);
-                        continue;
-                    }
-                }
+            // Репозиторий заблокирован? Пропускаем.
+            if (data.tasks.some((t: any) => t.blocked === true)) continue;
 
-                // Если задача ждет и время пришло
-                if (task.status === "pending" && new Date(task.execute_at) <= new Date()) {
-                    task.status = "in_progress";
-                    task.started_at = new Date().toISOString();
-                    // ВАЖНО: сохраняем статус ДО запроса в API, чтобы задача не была взята повторно
-                    await gitAPI("contents/_TASKS.json", "PUT", {
-                        message: "Scheduler: take task",
-                        content: b64EncodeUnicode(JSON.stringify(data, null, 2)),
-                        branch: "main",
-                        sha: file.sha
-                    }, repo);
-                    await notifyBoss(`⏳ [Планировщик] Взял задачу в ${repo}: ${task.task_text}`);
+            // Первая задача по порядку создания (FIFO)
+            const pending = data.tasks
+                .filter((t: any) => t.status === "pending")
+                .sort((a: any, b: any) => String(a.created_at).localeCompare(String(b.created_at)));
+            if (!pending.length) continue;
 
-                    // Запускаем ИИ асинхронно, чтобы не блокировать цикл
-                    (async () => {
-                        try {
-                            const messages = [
-                                { role: "system", content: `Ты — Архитектор. Выполни задачу в репозитории ${repo}.` },
-                                { role: "user", content: task.task_text + `\n\nВАЖНО: После выполнения ОБЯЗАТЕЛЬНО вызови инструмент update_task("${task.id}", "success", "${repo}"). Если не смог — вызови с "failed".` }
-                            ];
-                            const res = await callZvenoAI(messages, {}, true);
-                            await notifyBoss(`✅ [Планировщик] Задача ${task.id} завершена. Ответ: ${res.slice(0, 150)}...`);
-                        } catch (e: any) {
-                            task.status = "failed";
-                            await notifyBoss(`❌ [Планировщик] Ошибка задачи ${task.id}: ${e.message}`);
-                            // Сохраняем failed статус
-                            const f = await gitAPI("contents/_TASKS.json", "GET", null, repo);
-                            if (f) await gitAPI("contents/_TASKS.json", "PUT", { message: "Scheduler error", content: b64EncodeUnicode(JSON.stringify(data, null, 2)), branch: "main", sha: f.sha }, repo);
-                        }
-                    })();
-                    return; // строгая очередь: одну задачу за раз
-                }
-            }
-            if (changed) {
-                await gitAPI("contents/_TASKS.json", "PUT", {
-                    message: "Scheduler: update tasks",
-                    content: b64EncodeUnicode(JSON.stringify(data, null, 2)),
-                    branch: "main",
-                    sha: file.sha
-                }, repo);
-            }
+            const task = pending[0];
+            task.status = "in_progress";
+            task.started_at = new Date().toISOString();
+            // ВАЖНО: сохраняем статус ДО запуска ИИ, чтобы задача не была взята повторно
+            await gitAPI("contents/_TASKS.json", "PUT", {
+                message: "Scheduler: take task",
+                content: b64EncodeUnicode(JSON.stringify(data, null, 2)),
+                branch: "main",
+                sha: file.sha
+            }, repo);
+
+            schedulerCursor = idx;
+            await saveSchedulerState();
+            await notifyBoss(`⏳ [Планировщик] Взял задачу в ${repo}: ${task.task_text}`);
+
+            // Полный цикл (ИИ → коммит → сборка → попытки) в фоне
+            (async () => { await runTaskWithVerification(repo, task); })();
+            return;
         }
     } catch (e) {
         console.error("Scheduler error:", e);
