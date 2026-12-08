@@ -3195,7 +3195,16 @@ async function runScheduler() {
                 const blockedTasks = bd.tasks.filter((t: any) => t.blocked === true);
                 if (!blockedTasks.length) continue;
                 const b = await getLastBuild(repo);
-                if (b.hasCI && b.status === "completed" && b.conclusion === "success") {
+                let canUnblock = false;
+                if (b.hasCI) {
+                    // Есть CI — разблокируем по успешной сборке
+                    canUnblock = b.status === "completed" && b.conclusion === "success";
+                } else {
+                    // Нет CI (например Штаб) — разблокируем по НОВОМУ коммиту
+                    const sha = await getLastCommitSha(repo);
+                    canUnblock = !!sha && sha !== (blockedTasks[0].blocked_sha || "");
+                }
+                if (canUnblock) {
                     for (const t of blockedTasks) t.blocked = false;
                     await gitAPI("contents/_TASKS.json", "PUT", {
                         message: "Scheduler: unblock repo (build success)",
