@@ -13,9 +13,10 @@
       "id": "task_1796763984487",
       "created_at": "2026-12-08T21:06:24.486Z",
       "execute_at": "2026-12-08T21:11:24.486Z",
-      "status": "pending",
+      "status": "in_progress",
       "task_text": "Проверить, что файл test_planner.txt существует, и вывести в чат 'Тест планировщика пройден'",
-      "target_repo": "digital-agency"
+      "target_repo": "digital-agency",
+      "started_at": "2026-12-08T21:14:25.312Z"
     }
   ]
 }
