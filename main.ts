@@ -3006,7 +3006,7 @@ async function runScheduler() {
         for (const repo of SCHEDULER_REPOS) {
             const file = await gitAPI("contents/_TASKS.json", "GET", null, repo);
             if (!file || !file.content) continue;
-            const data = JSON.parse(atob(file.content.replace(/\n/g, "")));
+            const data = JSON.parse(b64DecodeUnicode(file.content));
             let changed = false;
 
             for (const task of data.tasks) {
