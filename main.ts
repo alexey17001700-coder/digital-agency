@@ -2971,3 +2971,75 @@ Deno.serve(async (request) => {
         return json({ success: false, error: msg }, 500);
     }
 });
+
+// =========================================
+// УМНЫЙ СЕРВЕРНЫЙ ПЛАНИРОВЩИК (WATCHDOG)
+// =========================================
+const SCHEDULER_REPOS = ["digital-agency", "window_calc", "nexus_voice_ball"];
+let isSchedulerRunning = false;
+
+async function notifyBoss(message: string) {
+    try {
+        // Отправляем сообщение в чат Штаба (через локальный nexus_ws на 8001 порту)
+        await fetch("http://localhost:8001/api/notify", {
+            method: "POST",
+            headers: { "Content-Type": "application/json" },
+            body: JSON.stringify({ text: message, from: "Scheduler" })
+        }).catch(() => {});
+    } catch (e) { console.error("Notify error:", e); }
+}
+
+async function runScheduler() {
+    if (isSchedulerRunning) return;
+    isSchedulerRunning = true;
+    try {
+        for (const repo of SCHEDULER_REPOS) {
+            const file = await gitAPI("contents/_TASKS.json", "GET", null, repo);
+            if (!file || !file.content) continue;
+            const data = JSON.parse(atob(file.content.replace(/\n/g, "")));
+            let changed = false;
+
+            for (const task of data.tasks) {
+                // Если задача ждет и время пришло
+                if (task.status === "pending" && new Date(task.execute_at) <= new Date()) {
+                    task.status = "in_progress";
+                    changed = true;
+                    await notifyBoss(`⏳ [Планировщик] Взял задачу в ${repo}: ${task.task_text}`);
+
+                    // Запускаем ИИ асинхронно, чтобы не блокировать цикл
+                    (async () => {
+                        try {
+                            const messages = [
+                                { role: "system", content: `Ты — Архитектор. Выполни задачу в репозитории ${repo}.` },
+                                { role: "user", content: task.task_text + `\n\nВАЖНО: После выполнения ОБЯЗАТЕЛЬНО вызови инструмент update_task("${task.id}", "success", "${repo}"). Если не смог — вызови с "failed".` }
+                            ];
+                            const res = await callZvenoAI(messages, {}, true);
+                            await notifyBoss(`✅ [Планировщик] Задача ${task.id} завершена. Ответ: ${res.slice(0, 150)}...`);
+                        } catch (e: any) {
+                            task.status = "failed";
+                            await notifyBoss(`❌ [Планировщик] Ошибка задачи ${task.id}: ${e.message}`);
+                            // Сохраняем failed статус
+                            const f = await gitAPI("contents/_TASKS.json", "GET", null, repo);
+                            if (f) await gitAPI("contents/_TASKS.json", "PUT", { message: "Scheduler error", content: b64EncodeUnicode(JSON.stringify(data, null, 2)), branch: "main", sha: f.sha }, repo);
+                        }
+                    })();
+                }
+            }
+            if (changed) {
+                await gitAPI("contents/_TASKS.json", "PUT", {
+                    message: "Scheduler: update tasks",
+                    content: b64EncodeUnicode(JSON.stringify(data, null, 2)),
+                    branch: "main",
+                    sha: file.sha
+                }, repo);
+            }
+        }
+    } catch (e) {
+        console.error("Scheduler error:", e);
+    } finally {
+        isSchedulerRunning = false;
+    }
+}
+
+// Запуск планировщика каждую минуту (60000 мс)
+setInterval(runScheduler, 60000);
