@@ -1489,6 +1489,58 @@ if (name === "create_github_repo") {
             }
         }
 
+        if (name === "schedule_task") {
+            const repo = args.target_repo || REPO_NAME;
+            const delay = Number(args.delay_minutes) || 0;
+            try {
+                const file = await gitAPI("contents/_TASKS.json", "GET", null, repo);
+                let data: any = { tasks: [] };
+                let sha = "";
+                if (file && file.content) {
+                    data = JSON.parse(atob(file.content.replace(/\n/g, "")));
+                    sha = file.sha;
+                }
+                const now = new Date();
+                const executeAt = new Date(now.getTime() + delay * 60000).toISOString();
+                data.tasks.push({
+                    id: "task_" + Date.now(),
+                    created_at: now.toISOString(),
+                    execute_at: executeAt,
+                    status: "pending",
+                    task_text: args.task_text,
+                    target_repo: repo
+                });
+                await gitAPI("contents/_TASKS.json", "PUT", { message: "Add task", content: btoa(JSON.stringify(data, null, 2)), branch: "main", sha: sha || undefined }, repo);
+                return `Задача добавлена в ${repo}. Выполнить в ${executeAt}`;
+            } catch (e: any) { return `Ошибка: ${e.message}`; }
+        }
+
+        if (name === "get_tasks") {
+            const repo = args.target_repo || REPO_NAME;
+            try {
+                const file = await gitAPI("contents/_TASKS.json", "GET", null, repo);
+                if (!file || !file.content) return "Задач нет.";
+                const data = JSON.parse(atob(file.content.replace(/\n/g, "")));
+                const active = data.tasks.filter((t: any) => t.status === "pending" || t.status === "in_progress");
+                if (!active.length) return "Активных задач нет.";
+                return active.map((t: any) => `[${t.id}] ${t.status} (выполнить: ${t.execute_at}): ${t.task_text}`).join("\n");
+            } catch (e: any) { return `Ошибка: ${e.message}`; }
+        }
+
+        if (name === "update_task") {
+            const repo = args.target_repo || REPO_NAME;
+            try {
+                const file = await gitAPI("contents/_TASKS.json", "GET", null, repo);
+                if (!file || !file.content) return "Файл задач не найден.";
+                const data = JSON.parse(atob(file.content.replace(/\n/g, "")));
+                const task = data.tasks.find((t: any) => t.id === args.task_id);
+                if (!task) return "Задача не найдена.";
+                task.status = args.status;
+                await gitAPI("contents/_TASKS.json", "PUT", { message: "Update task", content: btoa(JSON.stringify(data, null, 2)), branch: "main", sha: file.sha }, repo);
+                return `Статус задачи ${args.task_id} обновлен на ${args.status}`;
+            } catch (e: any) { return `Ошибка: ${e.message}`; }
+        }
+
         return `Ошибка: неизвестный инструмент "${name}".`;
     } catch (e: any) {
         return `Ошибка выполнения ${name}: ${e.message}`;
