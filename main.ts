@@ -3042,6 +3042,37 @@ async function runScheduler() {
     if (isSchedulerRunning) return;
     isSchedulerRunning = true;
     try {
+        // ===== СТРОГАЯ ОЧЕРЕДЬ: одна задача за раз =====
+        // Если хоть где-то есть задача в работе — новую НЕ берём.
+        for (const repo of SCHEDULER_REPOS) {
+            const busyFile = await gitAPI("contents/_TASKS.json", "GET", null, repo);
+            if (!busyFile || !busyFile.content) continue;
+            const busyData = JSON.parse(b64DecodeUnicode(busyFile.content));
+            let busyChanged = false;
+            let busy = false;
+            for (const t of busyData.tasks) {
+                if (t.status !== "in_progress") continue;
+                // Зависшую задачу (>20 мин) закрываем и занятостью НЕ считаем
+                if (t.started_at && (Date.now() - new Date(t.started_at).getTime()) / 60000 > 20) {
+                    t.status = "failed";
+                    busyChanged = true;
+                    await notifyBoss(`❌ Задача ${t.id} повисла (таймаут 20 минут). Скорее всего, ИИ не справился или упал.`);
+                    continue;
+                }
+                busy = true;
+                break;
+            }
+            if (busyChanged) {
+                await gitAPI("contents/_TASKS.json", "PUT", {
+                    message: "Scheduler: timeout failed",
+                    content: b64EncodeUnicode(JSON.stringify(busyData, null, 2)),
+                    branch: "main",
+                    sha: busyFile.sha
+                }, repo);
+            }
+            if (busy) return; // очередь занята — ждём, пока Ишка закончит
+        }
+
         for (const repo of SCHEDULER_REPOS) {
             const file = await gitAPI("contents/_TASKS.json", "GET", null, repo);
             if (!file || !file.content) continue;
