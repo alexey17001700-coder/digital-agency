@@ -143,12 +143,15 @@ const HACKER_PROMPT = `[СИСТЕМА: РЕЖИМ «ХАКЕР» — ИГРА-�
 
 /* Приклеивает блоки анти-вранья, экономии и лимита витков к системному промту канала.
    Дублей не ставит: проверка по заголовкам блоков. */
-function withEconomy(systemPrompt: string, isHackerMode = false): string {
+function withEconomy(systemPrompt: string, isHackerMode = false, skipEconomy = false): string {
     let out = systemPrompt || "";
     if (out.indexOf("АНТИ-ВРАНЬЁ") === -1) {
         out = out ? out + "\n\n" + ANTI_LIE_PROMPT : ANTI_LIE_PROMPT;
     }
-    if (out.indexOf("РЕЖИМ ЭКОНОМИИ ТОКЕНОВ") === -1) {
+    /* 🟣 GigaChat НЕ получает блок «РЕЖИМ ЭКОНОМИИ ТОКЕНОВ» (skipEconomy=true):
+       его капсовый тон триггерит фильтры Сбера и заставляет модель отчитываться
+       вместо работы. Для 🅰️ Zveno блок остаётся как был. */
+    if (!skipEconomy && out.indexOf("РЕЖИМ ЭКОНОМИИ ТОКЕНОВ") === -1) {
         out = out ? out + "\n\n" + ECONOMY_PROMPT : ECONOMY_PROMPT;
     }
     if (out.indexOf("ЖЁСТКИЙ ЛИМИТ ВИТКОВ") === -1) {
