@@ -1530,7 +1530,7 @@ if (name === "create_github_repo") {
             try {
                 const file = await gitAPI("contents/_TASKS.json", "GET", null, repo);
                 if (!file || !file.content) return "Задач нет.";
-                const data = JSON.parse(atob(file.content.replace(/\n/g, "")));
+                const data = JSON.parse(b64DecodeUnicode(file.content));
                 const active = data.tasks.filter((t: any) => t.status === "pending" || t.status === "in_progress");
                 if (!active.length) return "Активных задач нет.";
                 return active.map((t: any) => `[${t.id}] ${t.status} (выполнить: ${t.execute_at}): ${t.task_text}`).join("\n");
