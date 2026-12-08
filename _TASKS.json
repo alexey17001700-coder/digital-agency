@@ -43,7 +43,8 @@
       "status": "success",
       "task_text": "Задача 1: проверить, что файл test_planner.txt существует в репозитории digital-agency, и написать в чат 'Тест очереди: задача 1 выполнена'",
       "target_repo": "digital-agency",
-      "started_at": "2026-12-08T23:30:01.224Z"
+      "started_at": "2026-12-08T23:30:01.224Z",
+      "finished_at": "2026-12-08T23:36:02.000Z"
     },
     {
       "id": "task_1796772552952",
