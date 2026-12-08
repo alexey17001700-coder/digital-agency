@@ -612,7 +612,7 @@ main.ts — читать и менять только по прямому при
 Думай коротко, сразу действуй. Минимум вызовов. Задача ясна → сразу вызывай инструмент. Ответ Боссу: что сделал, где, ссылка. Без воды.
 
 === ИНСТРУМЕНТЫ ===
-read_file(path, repo, start_line, end_line) · search_in_file(file_path, search_string, repo) · search_in_repo(search_string, repo, path) · find_file(mask, repo) · get_file_info(file_path, repo) · get_repo_tree(repo) · extract_function(file_path, function_name, repo) · replace_in_file(path, search, replace, repo) — ГЛАВНЫЙ · write_file(path, content, repo) · search_web(query) · get_weather(city) · search_image(query) — выведи [IMAGE_URL]ссылка[/IMAGE_URL] · create_github_repo(name, desc, is_private) · list_github_repos() · delete_github_repo(name) (digital-agency и window_calc защищены) · list_repo_files(repo) · delete_file(path, repo) (main.ts и backup/ запрещены) · enable_github_pages(repo) · get_workflow_status(repo) — статус последней сборки GitHub Actions (success / failure / in_progress).
+read_file(path, repo, start_line, end_line) · search_in_file(file_path, search_string, repo) · search_in_repo(search_string, repo, path) · find_file(mask, repo) · get_file_info(file_path, repo) · get_repo_tree(repo) · extract_function(file_path, function_name, repo) · replace_in_file(path, search, replace, repo) — ГЛАВНЫЙ · write_file(path, content, repo) · search_web(query) · get_weather(city) · search_image(query) — выведи [IMAGE_URL]ссылка[/IMAGE_URL] · create_github_repo(name, desc, is_private) · list_github_repos() · delete_github_repo(name) (digital-agency и window_calc защищены) · list_repo_files(repo) · delete_file(path, repo) (main.ts и backup/ запрещены) · enable_github_pages(repo) · get_workflow_status(repo) — статус последней сборки GitHub Actions (success / failure / in_progress) · download_file_to_repo(url, path, repo) — скачивает файл по прямой ссылке из интернета и загружает его в репозиторий.
 repo по умолчанию "digital-agency".
 
 === НАВИГАЦИЯ ПО КОДУ ===
@@ -1517,6 +1517,16 @@ function typeMessage(fullText, sender, agentName, onComplete) {
         window.HackTerminal.feed(fullText);
         fullText = window.HackTerminal.chatOnly(fullText);
     }
+    if (!fullText || !String(fullText).trim()) {
+        console.warn('[typeMessage] ИИ вернул пустой ответ — показываю красную плашку');
+        const ediv = document.createElement('div'); ediv.className = 'chat-msg msg-' + sender;
+        const econtent = document.createElement('div');
+        econtent.innerHTML = '<div class="danger-link-badge">ОШИБКА: ИИ вернул пустой ответ</div>';
+        ediv.appendChild(econtent); chatContainer.appendChild(ediv);
+        chatContainer.scrollTop = chatContainer.scrollHeight;
+        if (onComplete) onComplete();
+        return;
+    }
     const div = document.createElement('div'); div.className = 'chat-msg msg-' + sender;
     const shareBtn = document.createElement('button'); shareBtn.className = 'share-btn'; shareBtn.innerText = '📤'; shareBtn.onclick = () => shareMessage(fullText); div.appendChild(shareBtn);
     if (sender === 'director') {
@@ -1545,16 +1555,24 @@ function typeMessage(fullText, sender, agentName, onComplete) {
     }
 
     const { cleanText, dangerBadges } = processDangerTags(displayText); let i = 0;
+
+    if (!cleanText && !dangerBadges && !weatherCards.length) {
+        console.warn('[typeMessage] после чистки текст пуст — показываю красную плашку');
+        contentDiv.innerHTML = '<div class="danger-link-badge">ОШИБКА: ИИ вернул пустой ответ</div>';
+        chatContainer.scrollTop = chatContainer.scrollHeight;
+        if (onComplete) onComplete();
+        return;
+    }
     
-    const totalTimeMs = Math.max(500, cleanText.length * 4); 
-    const speed = totalTimeMs / cleanText.length;
+    const perChar = cleanText.length > 500 ? 8 : 12; const chunk = cleanText.length > 500 ? 2 : 1; const stepMs = Math.max(10, perChar * (chunk + 1)); 
+    /* печать пачками: длинный отчёт не висит */
     
     function type() {
         if (i < cleanText.length) { 
-            contentDiv.innerText = cleanText.substring(0, i + 1); 
+            i = Math.min(cleanText.length, i + chunk); contentDiv.innerText = cleanText.substring(0, i); 
             chatContainer.scrollTop = chatContainer.scrollHeight; 
             i++; 
-            typingTimer = setTimeout(type, speed); 
+            typingTimer = setTimeout(type, stepMs); 
         }
         else {
             try { contentDiv.innerHTML = marked.parse(cleanText); contentDiv.querySelectorAll('a').forEach(a => a.target = '_blank'); enhanceMediaInMessage(contentDiv); } catch(e) { contentDiv.innerText = cleanText; }
@@ -1567,6 +1585,9 @@ function typeMessage(fullText, sender, agentName, onComplete) {
         }
     }
     type();
+    /* МГНОВЕННОЕ ЗАВЕРШЕНИЕ ПЕЧАТИ (приказ Босса): клик/тап по сообщению
+       показывает весь текст сразу. Кнопки 📤/🔊 не трогаем. */
+    div.addEventListener('click', function(ev) { if (ev.target.closest('button')) return; i = cleanText.length; });
                                                                                                             }
 function parseAgentReplies(text) {
     const agentNames = Object.keys(AGENT_ICONS); const regex = /(?:^|\n)\s*(?:\*\*)?\[?([А-Яа-яA-Za-z\s]+)\]?(?:\*\*)?:\s*/g;
@@ -1610,7 +1631,7 @@ async function runBackgroundTask(agentName, taskDescription) {
             // Учёт токенов делает перехватчик fetch в zveno_balance.js — РОВНО ОДИН раз.
             // Раньше здесь был ещё и явный zvenoAccount с ДРУГИМ текстом промпта:
             // подпись не совпадала, и фоновая задача списывалась ДВАЖДЫ.
-            if (data.choices && data.choices.length > 0) { const r = data.choices[0].message.content; typeMessage(r, 'director', agentName); addMessageToHistory(r, 'director', agentName); }
+            if (data.choices && data.choices.length > 0) { const r = String(data.choices[0].message.content || '').trim(); typeMessage(r, 'director', agentName); addMessageToHistory(r, 'director', agentName); }
         } catch(e) { console.error(e); }
         setAgentStatus(agentName, 'idle'); updateAgentStatus(agentName, 'free');
     }, 15000);
@@ -1851,7 +1872,7 @@ async function checkServerBuild() {
     try {
         const res = await fetch('chat.js?probe=' + Date.now(), { method: 'HEAD', cache: 'no-store' });
         if (!res.ok) return;
-        const mark = res.headers.get('last-modified') || res.headers.get('etag') || res.headers.get('content-length');
+        const mark = res.headers.get('etag') || res.headers.get('last-modified') || res.headers.get('content-length');
         if (!mark) return;
         if (serverBuildMark === null) { serverBuildMark = mark; return; }   // первый замер — точка отсчёта
         if (mark !== serverBuildMark) {

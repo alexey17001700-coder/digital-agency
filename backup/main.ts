@@ -1010,6 +1010,22 @@ const TOOLS = [
                 required: ["command"]
             }
         }
+    },
+    {
+        type: "function",
+        function: {
+            name: "download_file_to_repo",
+            description: "Скачивает файл по прямой ссылке из интернета и загружает его в указанный репозиторий GitHub.",
+            parameters: {
+                type: "object",
+                properties: {
+                    url: { type: "string", description: "Прямая ссылка на файл (например https://.../model.onnx)" },
+                    path: { type: "string", description: "Путь, куда сохранить файл в репозитории (например models/encoder.onnx)" },
+                    repo: { type: "string", description: "Имя репозитория (по умолчанию digital-agency)" }
+                },
+                required: ["url", "path"]
+            }
+        }
     }
 ];
 
@@ -1022,6 +1038,43 @@ async function executeTool(name: string, args: any): Promise<string> {
         const targetRepo = (args.repo && typeof args.repo === "string" && args.repo.trim()) ? args.repo.trim() : REPO_NAME;
         // 🔒 Без учёта регистра: "Digital-Agency" и "digital-agency" — один и тот же репозиторий.
         const isProtected = targetRepo.toLowerCase() === REPO_NAME.toLowerCase();
+
+        if (name === "download_file_to_repo") {
+            const repo = targetRepo;
+            try {
+                // Скачиваем файл (таймаут 2 минуты — модели бывают крупные)
+                const res = await fetch(args.url, { signal: AbortSignal.timeout(120000) });
+                if (!res.ok) return `Ошибка скачивания: HTTP ${res.status}`;
+
+                const arrayBuffer = await res.arrayBuffer();
+                const uint8Array = new Uint8Array(arrayBuffer);
+                const len = uint8Array.byteLength;
+
+                // GitHub API принимает файлы только в Base64
+                let binary = "";
+                for (let i = 0; i < len; i++) {
+                    binary += String.fromCharCode(uint8Array[i]);
+                }
+                const base64Content = btoa(binary);
+
+                // Если файл уже есть — нужен его sha для перезаписи
+                const existing = await gitAPI(`contents/${args.path}`, "GET", null, repo);
+
+                const payload: any = {
+                    message: `Upload ${args.path} via AI`,
+                    content: base64Content,
+                    branch: "main"
+                };
+                if (existing && existing.sha) payload.sha = existing.sha;
+
+                const uploadRes = await gitAPI(`contents/${args.path}`, "PUT", payload, repo);
+                if (!uploadRes || !uploadRes.commit) throw new Error("GitHub не вернул commit");
+
+                return `Успех: файл ${args.path} (${(len / 1024 / 1024).toFixed(2)} МБ) скачан и загружен в репозиторий ${repo}.`;
+            } catch (e: any) {
+                return `Ошибка загрузки файла: ${e.message}`;
+            }
+        }
 
         if (name === "read_file") {
             if (!isReadAllowed(args.path)) return `Ошибка: чтение "${args.path}" запрещено.`;
@@ -2422,6 +2475,57 @@ async function handleGitHubProxy(req: Request): Promise<Response> {
 // ─────────────────────────────────────────────────────────────────────
 
 // =========================================
+// 🎬 ВИДЕО-ПРОКСИ (Rutube) — для окон nexus_voice_ball
+// =========================================
+/* Зачем: браузер не может спросить Rutube API напрямую (CORS), а страницу
+   поиска Rutube запрещает встраивать (X-Frame-Options). Поэтому сервер сам
+   спрашивает API и отдаёт браузеру готовую embed-ссылку плеера.
+   🔓 Данные публичные — токен не нужен. URL жёстко зашит, открытым релеем не станет. */
+async function handleVideoSearch(req: Request): Promise<Response> {
+  const q = (new URL(req.url).searchParams.get("q") || "").trim();
+  if (!q) return json({ ok: false, error: "пустой запрос" }, 400);
+
+  const api = "https://rutube.ru/api/search/video/?query=" +
+    encodeURIComponent(q) + "&format=json";
+
+  const ctrl = new AbortController();
+  const timer = setTimeout(() => ctrl.abort(), 10000);
+  let up: Response;
+  try {
+    up = await fetch(api, {
+      signal: ctrl.signal,
+      headers: { "Accept": "application/json", "User-Agent": "shtab-video" },
+    });
+  } catch (e: any) {
+    clearTimeout(timer);
+    return json({ ok: false, error: "rutube недоступен: " + String(e?.message || e) }, 502);
+  }
+  clearTimeout(timer);
+
+  if (!up.ok) {
+    return json({ ok: false, error: "rutube ответил " + up.status }, 502);
+  }
+
+  let data: any;
+  try { data = await up.json(); } catch (_e) {
+    return json({ ok: false, error: "rutube вернул не JSON" }, 502);
+  }
+
+  const first = data?.results?.[0];
+  if (!first?.embed_url) {
+    return json({ ok: false, error: "видео не найдено" }, 404);
+  }
+
+  return json({
+    ok: true,
+    embed: first.embed_url,
+    title: first.title || "",
+    duration: first.duration || 0,
+  });
+}
+// ─────────────────────────────────────────────────────────────────────
+
+// =========================================
 // СЕРВЕР (БЕЗ ДУБЛЕЙ WSROOMS)
 // =========================================
 // =========================================
@@ -2528,6 +2632,11 @@ Deno.serve(async (request) => {
     // GIT РАДАР — прокси GitHub
     if (new URL(request.url).pathname.startsWith("/api/github/")) {
         return await handleGitHubProxy(request);
+    }
+
+    // 🎬 ВИДЕО-ПРОКСИ (Rutube) — для окон nexus_voice_ball
+    if (new URL(request.url).pathname.startsWith("/api/video/")) {
+        return await handleVideoSearch(request);
     }
 
     /* 🌐 GET БОЛЬШЕ НЕ ОТДАЁТ 405 (был источник путаницы при проверке озвучки).
