@@ -1872,7 +1872,7 @@ async function checkServerBuild() {
     try {
         const res = await fetch('chat.js?probe=' + Date.now(), { method: 'HEAD', cache: 'no-store' });
         if (!res.ok) return;
-        const mark = res.headers.get('last-modified') || res.headers.get('etag') || res.headers.get('content-length');
+        const mark = res.headers.get('etag') || res.headers.get('last-modified') || res.headers.get('content-length');
         if (!mark) return;
         if (serverBuildMark === null) { serverBuildMark = mark; return; }   // первый замер — точка отсчёта
         if (mark !== serverBuildMark) {
