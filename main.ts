@@ -1542,7 +1542,7 @@ if (name === "create_github_repo") {
             try {
                 const file = await gitAPI("contents/_TASKS.json", "GET", null, repo);
                 if (!file || !file.content) return "Файл задач не найден.";
-                const data = JSON.parse(atob(file.content.replace(/\n/g, "")));
+                const data = JSON.parse(b64DecodeUnicode(file.content));
                 const task = data.tasks.find((t: any) => t.id === args.task_id);
                 if (!task) return "Задача не найдена.";
                 task.status = args.status;
