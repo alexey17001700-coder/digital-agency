@@ -3038,6 +3038,144 @@ async function notifyBoss(message: string) {
     } catch (e) { console.error("Notify error:", e); }
 }
 
+// ===== СОСТОЯНИЕ ПЛАНИРОВЩИКА (курсор + время проверки блоков) =====
+const SCHEDULER_STATE_FILE = Deno.env.get("SCHEDULER_STATE_FILE") || "/root/scheduler_state.json";
+let schedulerCursor = 0;
+let lastBlockedCheck = 0;
+
+async function loadSchedulerState() {
+    try {
+        const raw = await Deno.readTextFile(SCHEDULER_STATE_FILE);
+        const s = JSON.parse(raw);
+        if (typeof s.cursor === "number") schedulerCursor = s.cursor;
+        if (typeof s.lastBlockedCheck === "number") lastBlockedCheck = s.lastBlockedCheck;
+    } catch (_) { /* файла нет — стартуем с нуля */ }
+}
+
+async function saveSchedulerState() {
+    try {
+        await Deno.writeTextFile(SCHEDULER_STATE_FILE, JSON.stringify({ cursor: schedulerCursor, lastBlockedCheck }, null, 2));
+    } catch (e) { console.error("Scheduler state save error:", e); }
+}
+
+await loadSchedulerState();
+
+// Последний коммит репозитория (SHA)
+async function getLastCommitSha(repo: string): Promise<string> {
+    try {
+        const commits = await gitAPI("commits?per_page=1&sha=main", "GET", null, repo);
+        if (Array.isArray(commits) && commits.length) return commits[0].sha || "";
+    } catch (_) { /* нет коммитов */ }
+    return "";
+}
+
+// Последняя сборка репозитория (всегда самый свежий прогон)
+async function getLastBuild(repo: string): Promise<{ hasCI: boolean; status: string; conclusion: string; url: string; sha: string }> {
+    try {
+        const runs = await gitAPI("actions/runs?per_page=1&branch=main", "GET", null, repo);
+        if (!runs || !runs.workflow_runs || !runs.workflow_runs.length) {
+            return { hasCI: false, status: "none", conclusion: "", url: "", sha: "" };
+        }
+        const run = runs.workflow_runs[0];
+        return { hasCI: true, status: run.status, conclusion: run.conclusion || "", url: run.html_url || "", sha: run.head_sha || "" };
+    } catch (_) {
+        return { hasCI: false, status: "none", conclusion: "", url: "", sha: "" };
+    }
+}
+
+// Ждём сборку: опрос каждые intervalMin минут, БЕЗ максимума
+async function waitForBuild(repo: string, expectedSha: string, intervalMin: number): Promise<{ ok: boolean; url: string; conclusion: string }> {
+    let lastStatus = "";
+    while (true) {
+        const b = await getLastBuild(repo);
+        if (!b.hasCI) return { ok: true, url: "", conclusion: "no-ci" };
+        // Сборка для нашего коммита ещё не появилась — ждём
+        if (expectedSha && b.sha && b.sha !== expectedSha) {
+            await new Promise(r => setTimeout(r, intervalMin * 60000));
+            continue;
+        }
+        if (b.status === "completed") {
+            return { ok: b.conclusion === "success", url: b.url, conclusion: b.conclusion };
+        }
+        if (b.status !== lastStatus) {
+            lastStatus = b.status;
+            await notifyBoss(`⏳ [Планировщик] ${repo}: сборка ${b.status}, ждём (опрос каждые ${intervalMin} мин)...`);
+        }
+        await new Promise(r => setTimeout(r, intervalMin * 60000));
+    }
+}
+
+// Ставим статус задаче в _TASKS.json
+async function setTaskStatus(repo: string, taskId: string, status: string, blocked = false) {
+    try {
+        const f = await gitAPI("contents/_TASKS.json", "GET", null, repo);
+        if (!f || !f.content) return;
+        const d = JSON.parse(b64DecodeUnicode(f.content));
+        const t = d.tasks.find((x: any) => x.id === taskId);
+        if (!t) return;
+        t.status = status;
+        t.finished_at = new Date().toISOString();
+        if (blocked) t.blocked = true;
+        await gitAPI("contents/_TASKS.json", "PUT", {
+            message: `Scheduler: ${status}`,
+            content: b64EncodeUnicode(JSON.stringify(d, null, 2)),
+            branch: "main",
+            sha: f.sha
+        }, repo);
+    } catch (e: any) { console.error("setTaskStatus error:", e); }
+}
+
+// Полный цикл задачи: ИИ → коммит → сборка → до 2 попыток исправления → failed + блок
+async function runTaskWithVerification(repo: string, task: any) {
+    const MAX_FIX = 2;
+    let attempt = 0;
+    while (true) {
+        const shaBefore = await getLastCommitSha(repo);
+        const fixNote = attempt > 0
+            ? `\n\nПРЕДЫДУЩАЯ ПОПЫТКА ПРОВАЛИЛАСЬ. Проверь BUILD_ERROR.md, найди ошибку и исправь её.`
+            : "";
+        const messages = [
+            { role: "system", content: `Ты — Архитектор. Выполни задачу в репозитории ${repo}.` },
+            { role: "user", content: task.task_text + fixNote }
+        ];
+        try {
+            await callZvenoAI(messages, {}, true);
+        } catch (e: any) {
+            await notifyBoss(`⚠️ [Планировщик] ${repo}: ИИ упал — ${e.message}`);
+        }
+
+        const shaAfter = await getLastCommitSha(repo);
+        if (!shaAfter || shaAfter === shaBefore) {
+            // ИИ не сделал коммит
+            if (attempt >= MAX_FIX) {
+                await setTaskStatus(repo, task.id, "failed", true);
+                await notifyBoss(`❌ [Планировщик] Задача ${task.id} провалена: ИИ не сделал ни одного коммита (${MAX_FIX} попытки). Репозиторий ${repo} ЗАБЛОКИРОВАН.`);
+                return;
+            }
+            attempt++;
+            await notifyBoss(`⚠️ [Планировщик] ${repo}: коммита нет. Попытка исправления ${attempt}/${MAX_FIX}`);
+            continue;
+        }
+
+        // Коммит есть — ждём сборку
+        const build = await waitForBuild(repo, shaAfter, 5);
+        if (build.ok) {
+            await setTaskStatus(repo, task.id, "success");
+            await notifyBoss(`✅ [Планировщик] Задача ${task.id} выполнена в ${repo}. Сборка: ${build.conclusion}`);
+            return;
+        }
+
+        // Сборка упала
+        if (attempt >= MAX_FIX) {
+            await setTaskStatus(repo, task.id, "failed", true);
+            await notifyBoss(`❌ [Планировщик] Задача ${task.id} провалена: сборка упала после ${MAX_FIX} попыток. ${build.url}\nРепозиторий ${repo} ЗАБЛОКИРОВАН.`);
+            return;
+        }
+        attempt++;
+        await notifyBoss(`❌ [Планировщик] ${repo}: сборка упала (${build.url}). Попытка исправления ${attempt}/${MAX_FIX}`);
+    }
+}
+
 async function runScheduler() {
     if (isSchedulerRunning) return;
     isSchedulerRunning = true;
