@@ -2475,6 +2475,57 @@ async function handleGitHubProxy(req: Request): Promise<Response> {
 // ─────────────────────────────────────────────────────────────────────
 
 // =========================================
+// 🎬 ВИДЕО-ПРОКСИ (Rutube) — для окон nexus_voice_ball
+// =========================================
+/* Зачем: браузер не может спросить Rutube API напрямую (CORS), а страницу
+   поиска Rutube запрещает встраивать (X-Frame-Options). Поэтому сервер сам
+   спрашивает API и отдаёт браузеру готовую embed-ссылку плеера.
+   🔓 Данные публичные — токен не нужен. URL жёстко зашит, открытым релеем не станет. */
+async function handleVideoSearch(req: Request): Promise<Response> {
+  const q = (new URL(req.url).searchParams.get("q") || "").trim();
+  if (!q) return json({ ok: false, error: "пустой запрос" }, 400);
+
+  const api = "https://rutube.ru/api/search/video/?query=" +
+    encodeURIComponent(q) + "&format=json";
+
+  const ctrl = new AbortController();
+  const timer = setTimeout(() => ctrl.abort(), 10000);
+  let up: Response;
+  try {
+    up = await fetch(api, {
+      signal: ctrl.signal,
+      headers: { "Accept": "application/json", "User-Agent": "shtab-video" },
+    });
+  } catch (e: any) {
+    clearTimeout(timer);
+    return json({ ok: false, error: "rutube недоступен: " + String(e?.message || e) }, 502);
+  }
+  clearTimeout(timer);
+
+  if (!up.ok) {
+    return json({ ok: false, error: "rutube ответил " + up.status }, 502);
+  }
+
+  let data: any;
+  try { data = await up.json(); } catch (_e) {
+    return json({ ok: false, error: "rutube вернул не JSON" }, 502);
+  }
+
+  const first = data?.results?.[0];
+  if (!first?.embed_url) {
+    return json({ ok: false, error: "видео не найдено" }, 404);
+  }
+
+  return json({
+    ok: true,
+    embed: first.embed_url,
+    title: first.title || "",
+    duration: first.duration || 0,
+  });
+}
+// ─────────────────────────────────────────────────────────────────────
+
+// =========================================
 // СЕРВЕР (БЕЗ ДУБЛЕЙ WSROOMS)
 // =========================================
 // =========================================
