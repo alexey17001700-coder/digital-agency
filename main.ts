@@ -2989,14 +2989,22 @@ Deno.serve(async (request) => {
 const SCHEDULER_REPOS = ["digital-agency", "window_calc", "nexus_voice_ball"];
 let isSchedulerRunning = false;
 
+// 📨 ИНБОКС ЧАТА ШТАБА — серверные отчёты для ОСНОВНОГО чата.
+// История основного чата живёт в браузере (localStorage: shtabAllChats),
+// сервер в неё писать не может. Поэтому сервер кладёт отчёт в очередь,
+// а chat.js забирает её через GET /api/chat_inbox и рисует в ленте.
+const CHAT_INBOX: { id: string; t: string; text: string; from: string }[] = [];
+
 async function notifyBoss(message: string) {
     try {
-        // Отправляем сообщение в чат Штаба (через локальный nexus_ws на 8001 порту)
-        await fetch("http://localhost:8001/api/notify", {
-            method: "POST",
-            headers: { "Content-Type": "application/json" },
-            body: JSON.stringify({ text: message, from: "Scheduler" })
-        }).catch(() => {});
+        CHAT_INBOX.push({
+            id: "inbox_" + Date.now() + "_" + Math.random().toString(36).slice(2, 7),
+            t: new Date().toISOString(),
+            text: message,
+            from: "Планировщик"
+        });
+        if (CHAT_INBOX.length > 100) CHAT_INBOX.splice(0, CHAT_INBOX.length - 100);
+        console.log("[notifyBoss]", message);
     } catch (e) { console.error("Notify error:", e); }
 }
 
