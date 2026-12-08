@@ -3060,6 +3060,39 @@ async function saveSchedulerState() {
 
 await loadSchedulerState();
 
+// Страховка при перезапуске: зависшие in_progress старше 6 часов → failed
+async function recoverStaleTasks() {
+    const STALE_MS = 6 * 60 * 60 * 1000;
+    for (const repo of SCHEDULER_REPOS) {
+        try {
+            const f = await gitAPI("contents/_TASKS.json", "GET", null, repo);
+            if (!f || !f.content) continue;
+            const d = JSON.parse(b64DecodeUnicode(f.content));
+            let changed = false;
+            for (const t of d.tasks) {
+                if (t.status !== "in_progress") continue;
+                const started = t.started_at ? new Date(t.started_at).getTime() : 0;
+                if (!started || Date.now() - started > STALE_MS) {
+                    t.status = "failed";
+                    t.finished_at = new Date().toISOString();
+                    changed = true;
+                    await notifyBoss(`❌ [Планировщик] Задача ${t.id} в ${repo} зависла (перезапуск сервера). Помечена failed.`);
+                }
+            }
+            if (changed) {
+                await gitAPI("contents/_TASKS.json", "PUT", {
+                    message: "Scheduler: recover stale tasks",
+                    content: b64EncodeUnicode(JSON.stringify(d, null, 2)),
+                    branch: "main",
+                    sha: f.sha
+                }, repo);
+            }
+        } catch (e) { console.error("recoverStaleTasks error:", e); }
+    }
+}
+
+await recoverStaleTasks();
+
 // Последний коммит репозитория (SHA)
 async function getLastCommitSha(repo: string): Promise<string> {
     try {
