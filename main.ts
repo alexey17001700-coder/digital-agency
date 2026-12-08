@@ -2797,10 +2797,15 @@ Deno.serve(async (request) => {
             try {
                 const _msgs = body.messages;
                 const _isHacker = body.isHackerMode === true;
+                /* 🟣 Определяем канал GigaChat ДО сборки промпта:
+                   ему блок экономии токенов не приклеиваем (см. withEconomy). */
+                const _mdl = body.model;
+                const _isGC = (typeof _mdl === "string" && /gigachat/i.test(_mdl)) ||
+                    (Array.isArray(_mdl) && _mdl.some((x: any) => /gigachat/i.test(String(x))));
                 if (Array.isArray(_msgs)) {
                     const _si = _msgs.findIndex((m: any) => m && m.role === "system");
-                    if (_si !== -1) _msgs[_si].content = withEconomy(_msgs[_si].content, _isHacker);
-                    else _msgs.unshift({ role: "system", content: withEconomy("", _isHacker) });
+                    if (_si !== -1) _msgs[_si].content = withEconomy(_msgs[_si].content, _isHacker, _isGC);
+                    else _msgs.unshift({ role: "system", content: withEconomy("", _isHacker, _isGC) });
                 }
             } catch (_e) { /* не массив — пропускаем */ }
             const userKeys = body.userKeys || {};
