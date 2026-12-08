@@ -2326,12 +2326,13 @@ async function sendMessage(overrideText = null, isKick = false) {
         }
         let hasAnyKeys = Object.keys(userKeys).length > 0 && Object.values(userKeys).some(k => k && k.trim() !== '');
 
-        /* 🅰️ КОДОВОЕ СЛОВО БОССА (приказ): в поле ключа 🅰️ Zveno вписывается
-           слово "zveno". Оно уходит на сервер, а сервер САМ подставляет
-           реальный ZVENO_API_KEY из /root/.env. В коде ключей НЕТ. */
+        /* 🅰️ ПОЛЕ-ПРОПУСК БОССА: в поле ключа 🅰️ Zveno вписывается слово-пропуск.
+           Само слово живёт ТОЛЬКО в /root/.env на сервере (ZVENO_CODE_WORD) —
+           в коде его НЕТ. Слово уходит на сервер, а сервер САМ сверяет его и
+           подставляет реальный ZVENO_API_KEY. В коде ни ключей, ни слова НЕТ. */
         let isBossSecret = false;
-        const _codeWord = String(userKeys.architectKey || userKeys.deepseekKey || '').trim().toLowerCase();
-        if (_codeWord === 'zveno' || _codeWord === 'boss') { hasAnyKeys = true; isBossSecret = true; userKeys = {}; }
+        const _codeWord = String(userKeys.architectKey || userKeys.deepseekKey || '').trim();
+        if (_codeWord) { hasAnyKeys = true; isBossSecret = true; }
         // GigaChat работает на серверном ключе Сбера (GIGACHAT_KEY) — свои ключи
         // Боссу для него не нужны, поэтому запрос уходит даже при пустых полях.
         if (selectedAIModel === 'gigachat') hasAnyKeys = true;
