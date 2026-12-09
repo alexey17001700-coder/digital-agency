@@ -3266,8 +3266,10 @@ async function runTaskWithVerification(repo: string, task: any) {
         const fixNote = attempt > 0
             ? `\n\nПРЕДЫДУЩАЯ ПОПЫТКА ПРОВАЛИЛАСЬ. Проверь BUILD_ERROR.md, найди ошибку и исправь её.`
             : "";
+        const nowIso = new Date().toISOString();
+        const saratov = new Date(Date.now() + 4 * 3600 * 1000).toISOString().slice(0, 19).replace("T", " ");
         const messages = [
-            { role: "system", content: `Ты — Архитектор. Выполни задачу в репозитории ${repo}.` },
+            { role: "system", content: `Ты — Архитектор. Выполни задачу в репозитории ${repo}.\n\n🕐 ВРЕМЯ СЕЙЧАС:\n- Сервер UTC: ${nowIso}\n- Саратов (UTC+4): ${saratov}\n\nБосс видит те же часы в шапке Штаба.` },
             { role: "user", content: task.task_text + fixNote }
         ];
         try {
