@@ -3142,8 +3142,9 @@ async function waitForBuild(repo: string, expectedSha: string, intervalMin: numb
     let notFoundTicks = 0;
     while (true) {
         const b = await getLastBuild(repo);
-        // Репо без CI (Штаб) — сборки нет вообще, проверяем только по коммиту
-        if (!b.hasCI) return { ok: true, url: "", conclusion: "no-ci" };
+        // Репо без сборки — проверяем только по коммиту.
+        // Список CI_REPOS — единственный источник правды (не полагаемся на историю прогонов).
+        if (!CI_REPOS.includes(repo)) return { ok: true, url: "", conclusion: "no-ci" };
 
         // Ищем сборку именно для нашего коммита
         const mine = await getBuildForSha(repo, expectedSha);
