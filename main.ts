@@ -1669,7 +1669,7 @@ async function callZvenoAI(messages: any[], userKeys: any = {}, isBoss: boolean 
     const currentMessages = JSON.parse(JSON.stringify(messages));
     let weatherCard = "";
 
-    for (let loop = 0; loop < MAX_AGENT_LOOPS; loop++) {
+    for (let loop = 0; loop < maxLoops; loop++) {
         const payload: any = {
             model: activeModel,
             messages: currentMessages,
