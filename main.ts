@@ -3129,20 +3129,26 @@ async function getBuildForSha(repo: string, sha: string): Promise<{ found: boole
     }
 }
 
+// Статусы GitHub Actions, когда сборка ещё НЕ завершена (ждём)
+const BUILD_WAIT_STATUSES = ["queued", "in_progress", "requested", "waiting", "pending"];
+
 // Ждём сборку: опрос каждые intervalMin минут, БЕЗ максимума
 async function waitForBuild(repo: string, expectedSha: string, intervalMin: number): Promise<{ ok: boolean; url: string; conclusion: string }> {
     let lastStatus = "";
     let notFoundTicks = 0;
     while (true) {
         const b = await getLastBuild(repo);
+        // Репо без CI (Штаб) — сборки нет вообще, проверяем только по коммиту
         if (!b.hasCI) return { ok: true, url: "", conclusion: "no-ci" };
 
         // Ищем сборку именно для нашего коммита
         const mine = await getBuildForSha(repo, expectedSha);
         if (mine.found) {
+            // 1. Завершена — success или провал (failure/timed_out/cancelled и т.п.)
             if (mine.status === "completed") {
                 return { ok: mine.conclusion === "success", url: mine.url, conclusion: mine.conclusion };
             }
+            // 2. В очереди или в процессе — ждём, сколько нужно
             if (mine.status !== lastStatus) {
                 lastStatus = mine.status;
                 await notifyBoss(`⏳ [Планировщик] ${repo}: сборка ${mine.status}, ждём (опрос каждые ${intervalMin} мин)...`);
@@ -3151,12 +3157,19 @@ async function waitForBuild(repo: string, expectedSha: string, intervalMin: numb
             continue;
         }
 
-        // Нашей сборки нет. Если последняя сборка уже завершена и она для ДРУГОГО коммита —
-        // значит наш коммит не запустил сборку. Ждём 2 тика, потом считаем по факту коммита.
+        // Нашей сборки пока нет в списке.
+        // Если идёт/в очереди ДРУГАЯ сборка — не считаем это провалом, просто ждём.
+        if (BUILD_WAIT_STATUSES.includes(b.status)) {
+            await new Promise(r => setTimeout(r, intervalMin * 60000));
+            continue;
+        }
+
+        // Последняя сборка завершена, но для ДРУГОГО коммита — значит наш коммит сборку не запустил.
+        // Ждём 3 тика (15 мин), потом это ПРОВАЛ: задача уйдёт ИИ на исправление.
         if (b.status === "completed" && b.sha && b.sha !== expectedSha) {
             notFoundTicks++;
-            if (notFoundTicks >= 2) {
-                return { ok: true, url: b.url, conclusion: "no-build-for-commit" };
+            if (notFoundTicks >= 3) {
+                return { ok: false, url: b.url, conclusion: "no-build-for-commit" };
             }
         }
         await new Promise(r => setTimeout(r, intervalMin * 60000));
