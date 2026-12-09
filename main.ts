@@ -2770,6 +2770,17 @@ Deno.serve(async (request) => {
         }
     }
 
+    // 🕐 ЧАСЫ ШТАБА — серверное время. Босс видит в шапке, ИИ получает в контексте задачи.
+    if (new URL(request.url).pathname === "/api/time") {
+        const now = new Date();
+        return json({
+            success: true,
+            iso: now.toISOString(),
+            epoch: now.getTime(),
+            utc: now.toUTCString(),
+        });
+    }
+
     /* 🌐 GET БОЛЬШЕ НЕ ОТДАЁТ 405 (был источник путаницы при проверке озвучки).
        GET /tts?text=Привет — сервер сразу отдаёт mp3: удобно проверить в браузере.
        GET /tts без текста — короткий JSON «сервер жив, озвучка на месте».
