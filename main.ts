@@ -3107,16 +3107,48 @@ async function getLastCommitSha(repo: string): Promise<string> {
 }
 
 // Последняя сборка репозитория (всегда самый свежий прогон)
-async function getLastBuild(repo: string): Promise<{ hasCI: boolean; status: string; conclusion: string; url: string; sha: string }> {
+async function getLastBuild(repo: string): Promise<{ hasCI: boolean; status: string; conclusion: string; url: string; sha: string; id: number }> {
     try {
         const runs = await gitAPI("actions/runs?per_page=1&branch=main", "GET", null, repo);
         if (!runs || !runs.workflow_runs || !runs.workflow_runs.length) {
-            return { hasCI: false, status: "none", conclusion: "", url: "", sha: "" };
+            return { hasCI: false, status: "none", conclusion: "", url: "", sha: "", id: 0 };
         }
         const run = runs.workflow_runs[0];
-        return { hasCI: true, status: run.status, conclusion: run.conclusion || "", url: run.html_url || "", sha: run.head_sha || "" };
+        return { hasCI: true, status: run.status, conclusion: run.conclusion || "", url: run.html_url || "", sha: run.head_sha || "", id: run.id || 0 };
     } catch (_) {
-        return { hasCI: false, status: "none", conclusion: "", url: "", sha: "" };
+        return { hasCI: false, status: "none", conclusion: "", url: "", sha: "", id: 0 };
+    }
+}
+
+// Ждём НОВУЮ сборку (id отличается от prevId). Критерий — СБОРКА, а не коммит.
+// Так проверяются репозитории из CI_REPOS (window_calc).
+async function waitForNewBuild(repo: string, prevId: number, intervalMin: number): Promise<{ ok: boolean; url: string; conclusion: string }> {
+    let lastStatus = "";
+    let noBuildTicks = 0;
+    while (true) {
+        const b = await getLastBuild(repo);
+        // CI нет вообще — проверять нечего
+        if (!b.hasCI) return { ok: true, url: "", conclusion: "no-ci" };
+
+        // Появилась НОВАЯ сборка — смотрим её статус
+        if (b.id && b.id !== prevId) {
+            if (b.status === "completed") {
+                return { ok: b.conclusion === "success", url: b.url, conclusion: b.conclusion };
+            }
+            if (b.status !== lastStatus) {
+                lastStatus = b.status;
+                await notifyBoss(`⏳ [Планировщик] ${repo}: новая сборка ${b.status}, ждём (опрос каждые ${intervalMin} мин)...`);
+            }
+            await new Promise(r => setTimeout(r, intervalMin * 60000));
+            continue;
+        }
+
+        // Новой сборки нет — коммита не было. Ждём 3 тика (15 мин), потом ПРОВАЛ.
+        noBuildTicks++;
+        if (noBuildTicks >= 3) {
+            return { ok: false, url: "", conclusion: "no-new-build" };
+        }
+        await new Promise(r => setTimeout(r, intervalMin * 60000));
     }
 }
 
