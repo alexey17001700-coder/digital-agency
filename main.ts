@@ -3260,7 +3260,7 @@ async function runTaskWithVerification(repo: string, task: any) {
             { role: "user", content: task.task_text + fixNote }
         ];
         try {
-            await callZvenoAI(messages, {}, true);
+            await callZvenoAI(messages, {}, true, undefined, SCHEDULER_AGENT_LOOPS);
         } catch (e: any) {
             await notifyBoss(`⚠️ [Планировщик] ${repo}: ИИ упал — ${e.message}`);
         }
