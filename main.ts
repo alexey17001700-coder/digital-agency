@@ -3288,7 +3288,7 @@ async function runScheduler() {
                         branch: "main",
                         sha: bf.sha
                     }, repo);
-                    await notifyBoss(`🔓 [Планировщик] Репозиторий ${repo} разблокирован — сборка успешна.`);
+                    await notifyBoss(`🔓 [Планировщик] Репозиторий ${repo} разблокирован — ${CI_REPOS.includes(repo) ? "сборка успешна" : "появился новый коммит"}.`);
                 }
             }
         }
