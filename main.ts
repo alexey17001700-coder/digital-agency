@@ -3239,9 +3239,12 @@ async function setTaskStatus(repo: string, taskId: string, status: string, block
 // Полный цикл задачи: ИИ → коммит → сборка → до 2 попыток исправления → failed + блок
 async function runTaskWithVerification(repo: string, task: any) {
     const MAX_FIX = 2;
+    const isCI = CI_REPOS.includes(repo);
     let attempt = 0;
     while (true) {
         const shaBefore = await getLastCommitSha(repo);
+        // Для репо с CI запоминаем id последней сборки ДО работы ИИ
+        const buildBefore = isCI ? await getLastBuild(repo) : null;
         const fixNote = attempt > 0
             ? `\n\nПРЕДЫДУЩАЯ ПОПЫТКА ПРОВАЛИЛАСЬ. Проверь BUILD_ERROR.md, найди ошибку и исправь её.`
             : "";
@@ -3255,35 +3258,45 @@ async function runTaskWithVerification(repo: string, task: any) {
             await notifyBoss(`⚠️ [Планировщик] ${repo}: ИИ упал — ${e.message}`);
         }
 
-        const shaAfter = await getLastCommitSha(repo);
-        if (!shaAfter || shaAfter === shaBefore) {
-            // ИИ не сделал коммит
-            if (attempt >= MAX_FIX) {
-                await setTaskStatus(repo, task.id, "failed", true);
-                await notifyBoss(`❌ [Планировщик] Задача ${task.id} провалена: ИИ не сделал ни одного коммита (${MAX_FIX} попытки). Репозиторий ${repo} ЗАБЛОКИРОВАН.`);
-                return;
+        let build: { ok: boolean; url: string; conclusion: string };
+
+        if (isCI) {
+            // window_calc: критерий — СБОРКА, а не коммит.
+            // Ждём НОВУЮ сборку (id изменился). Коммит не проверяем вообще.
+            build = await waitForNewBuild(repo, buildBefore ? buildBefore.id : 0, 5);
+        } else {
+            // Репо без CI — проверяем по коммиту
+            const shaAfter = await getLastCommitSha(repo);
+            if (!shaAfter || shaAfter === shaBefore) {
+                if (attempt >= MAX_FIX) {
+                    await setTaskStatus(repo, task.id, "failed", true);
+                    await notifyBoss(`❌ [Планировщик] Задача ${task.id} провалена: ИИ не сделал ни одного коммита (${MAX_FIX} попытки). Репозиторий ${repo} ЗАБЛОКИРОВАН.`);
+                    return;
+                }
+                attempt++;
+                await notifyBoss(`⚠️ [Планировщик] ${repo}: коммита нет. Попытка исправления ${attempt}/${MAX_FIX}`);
+                continue;
             }
-            attempt++;
-            await notifyBoss(`⚠️ [Планировщик] ${repo}: коммита нет. Попытка исправления ${attempt}/${MAX_FIX}`);
-            continue;
+            build = await waitForBuild(repo, shaAfter, 5);
         }
 
-        // Коммит есть — ждём сборку
-        const build = await waitForBuild(repo, shaAfter, 5);
         if (build.ok) {
             await setTaskStatus(repo, task.id, "success");
             await notifyBoss(`✅ [Планировщик] Задача ${task.id} выполнена в ${repo}. Сборка: ${build.conclusion}`);
             return;
         }
 
-        // Сборка упала
+        // Сборка не прошла
         if (attempt >= MAX_FIX) {
             await setTaskStatus(repo, task.id, "failed", true);
-            await notifyBoss(`❌ [Планировщик] Задача ${task.id} провалена: сборка упала после ${MAX_FIX} попыток. ${build.url}\nРепозиторий ${repo} ЗАБЛОКИРОВАН.`);
+            await notifyBoss(`❌ [Планировщик] Задача ${task.id} провалена: сборка не прошла после ${MAX_FIX} попыток (${build.conclusion}). ${build.url}\nРепозиторий ${repo} ЗАБЛОКИРОВАН.`);
             return;
         }
         attempt++;
-        await notifyBoss(`❌ [Планировщик] ${repo}: сборка упала (${build.url}). Попытка исправления ${attempt}/${MAX_FIX}`);
+        const why = build.conclusion === "no-new-build"
+            ? "новая сборка не запустилась — коммита не было"
+            : `сборка не прошла (${build.conclusion}) ${build.url}`;
+        await notifyBoss(`❌ [Планировщик] ${repo}: ${why}. Попытка исправления ${attempt}/${MAX_FIX}`);
     }
 }
 
