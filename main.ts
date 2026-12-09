@@ -2999,6 +2999,10 @@ Deno.serve(async (request) => {
 // УМНЫЙ СЕРВЕРНЫЙ ПЛАНИРОВЩИК (WATCHDOG)
 // =========================================
 const SCHEDULER_REPOS = ["digital-agency", "window_calc", "nexus_voice_ball"];
+
+// Репозитории, где РЕАЛЬНО есть сборка (GitHub Actions).
+// Только они проверяются по сборке. Все остальные — по коммиту.
+const CI_REPOS = ["window_calc"];
 let isSchedulerRunning = false;
 
 // 📨 ИНБОКС ЧАТА ШТАБА — серверные отчёты для ОСНОВНОГО чата.
