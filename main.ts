@@ -925,7 +925,7 @@ const TOOLS = [
         type: "function",
         function: {
             name: "get_workflow_status",
-            description: "Возвращает статус последнего прогона GitHub Actions (success, failure, in_progress).",
+            description: "Возвращает статус последнего прогона GitHub Actions (queued, in_progress, success, failure).",
             parameters: {
                 type: "object",
                 properties: {
