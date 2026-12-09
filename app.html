@@ -671,6 +671,28 @@
         catch (e) { alert('Не удалось скопировать — выдели текст вручную.'); }
         document.body.removeChild(ta);
     }
+
+    // 🕐 ЧАСЫ ШТАБА — местное время Босса + серверное UTC. Босс видит в шапке.
+    async function tickClock() {
+        const el = document.getElementById('clock-text');
+        if (!el) return;
+        const d = new Date();
+        const p = (n) => String(n).padStart(2, '0');
+        const local = p(d.getHours()) + ':' + p(d.getMinutes()) + ':' + p(d.getSeconds());
+        let srv = '';
+        try {
+            const base = (typeof PROXY !== 'undefined' && PROXY) ? PROXY : '';
+            const r = await fetch(base + '/api/time');
+            const j = await r.json();
+            if (j && j.iso) {
+                const t = new Date(j.iso);
+                srv = p(t.getUTCHours()) + ':' + p(t.getUTCMinutes());
+            }
+        } catch (e) {}
+        el.textContent = srv ? (local + ' / ' + srv + ' UTC') : local;
+    }
+    setInterval(tickClock, 1000);
+    tickClock();
     </script>
 
 </body>
