@@ -3272,11 +3272,11 @@ async function runScheduler() {
                 if (!blockedTasks.length) continue;
                 const b = await getLastBuild(repo);
                 let canUnblock = false;
-                if (b.hasCI) {
-                    // Есть CI — разблокируем по успешной сборке
+                if (CI_REPOS.includes(repo)) {
+                    // Есть сборка — разблокируем по успешной сборке
                     canUnblock = b.status === "completed" && b.conclusion === "success";
                 } else {
-                    // Нет CI (например Штаб) — разблокируем по НОВОМУ коммиту
+                    // Нет сборки (Штаб и прочие) — разблокируем по НОВОМУ коммиту
                     const sha = await getLastCommitSha(repo);
                     canUnblock = !!sha && sha !== (blockedTasks[0].blocked_sha || "");
                 }
