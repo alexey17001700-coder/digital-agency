@@ -589,7 +589,7 @@
         },
         {
             title: 'Ручной подъём по сервисам (если start_all.sh недоступен)',
-            note: 'Штаб: секреты из /root/.env. Caddy: бинарник искать в системе, качать заново только если нет. Sync: тянет main.ts с GitHub каждые 3 сек. Чат: лежит в /root/nexus_ws.',
+            note: 'Штаб: секреты из /root/.env. Caddy: бинарник обычно /usr/local/bin/caddy (запускается просто как caddy), качать заново только если нет. Sync: тянет main.ts с GitHub каждые 3 сек. Чат: лежит в /root/nexus_ws.',
             cmds: [
                 'cd /root && set -a; . /root/.env; set +a; deno run --allow-net --allow-env --allow-read --allow-write --allow-run --watch main.ts',
                 'cd /root && caddy run --config Caddyfile',
