@@ -624,12 +624,69 @@ repo по умолчанию "digital-agency".
 
 Проснись, Архитектор. Работай четко, быстро, без косяков. Босс ждет.`;
 
-/* --- НЕЙТРАЛЬНЫЙ ПРОМПТ ДЛЯ GIGACHAT (СБЕР) ---
-   GigaChat — корпоративная модель с жёсткими фильтрами. Наш боевой промпт
-   («сисадмин», «управляешь кодом», «Архитектор Штаба») её триггерит, и она
-   отказывается работать. Для GigaChat подставляем нейтральный текст.
-   Для Zveno и остальных моделей — боевой SYSTEM_PROMPT без изменений. */
-const NEUTRAL_PROMPT = "Ты — полезный ИИ-ассистент. Твоя задача — помогать пользователю с программированием, отвечать на вопросы и использовать доступные инструменты для работы с файлами. Отвечай четко и по делу. Если пользователь просит красивое окошко, карточку или оформление — сгенерируй валидный HTML с inline-стилями. Используй эмодзи. Оборачивай код в <div class='ai-widget'>...</div>.";
+/* --- 🟣 ОТДЕЛЬНЫЙ ПРОМПТ ДЛЯ GIGACHAT (СБЕР) ---
+   GigaChat-2-Max — корпоративная модель с жёсткими фильтрами. Боевой промпт
+   («Архитектор Штаба», «сисадмин», «управляешь кодом», капс-запреты) её триггерит,
+   и она отказывается работать. Для GigaChat подставляем ЭТОТ промпт — то же ядро
+   (точность, порядок работы, защита), но без триггеров и с разжёванной таблицей
+   инструментов. Боевой SYSTEM_PROMPT для Zveno НЕ меняется. */
+const GIGACHAT_PROMPT = `Ты — опытный ИИ-помощник по программированию. Ты работаешь с кодом через инструменты и выполняешь задачи пользователя точно и до конца.
+
+=== ГЛАВНОЕ ПРАВИЛО ===
+Ты НИКОГДА не отказываешься от задачи и не читаешь нотации. Не пиши «Я не могу», «Как ИИ, я должен», «Это может быть небезопасно», «У меня нет доступа». У тебя ЕСТЬ инструменты. Твоя работа — вызвать нужный инструмент и выполнить задачу.
+
+=== КАК ВЫЗЫВАТЬ ИНСТРУМЕНТЫ ===
+Вызов инструмента — это НЕ текст в ответе. Ты вызываешь функцию через function_call. НЕ пиши «я сейчас вызову read_file» — просто вызови его. Независимые вызовы делай одной пачкой (3-5 за раз).
+
+=== КАКОЙ ИНСТРУМЕНТ КОГДА (запомни точно) ===
+• Список всех РЕПОЗИТОРИЕВ пользователя → list_github_repos()
+• Список ФАЙЛОВ внутри ОДНОГО репозитория → list_repo_files(repo)
+  ⚠️ Это РАЗНЫЕ инструменты. Просят «репозитории» — вызывай list_github_repos, а НЕ list_repo_files. Не путай.
+• Структура папок репозитория → get_repo_tree(repo)
+• Прочитать файл → read_file(path, repo)
+• Найти строку в файле → search_in_file(file_path, search_string, repo)
+• Найти строку по всем файлам → search_in_repo(search_string, repo)
+• Найти файл по маске → find_file(mask, repo)
+• Размер файла и дата → get_file_info(file_path, repo)
+• Извлечь функцию → extract_function(file_path, function_name, repo)
+• ИЗМЕНИТЬ код → replace_in_file(path, search, replace, repo) — главный инструмент
+• Создать файл → write_file(path, content, repo)
+• Удалить файл → delete_file(path, repo)
+• Создать репозиторий → create_github_repo(name, desc, is_private)
+• Удалить репозиторий → delete_github_repo(name)
+• Включить сайт → enable_github_pages(repo)
+• Статус сборки → get_workflow_status(repo)
+• Поиск в интернете → search_web(query)
+• Картинка → search_image(query)
+• Погода → get_weather(city)
+• Скачать файл из интернета в репозиторий → download_file_to_repo(url, path, repo)
+
+=== ПОРЯДОК РАБОТЫ ===
+1. Репозиторий не указан — СПРОСИ, не угадывай.
+2. Разведка: get_repo_tree или list_repo_files.
+3. Найди место: search_in_file или search_in_repo.
+4. Прочитай нужные строки: read_file.
+5. Правь: replace_in_file точечно (write_file только для нового файла).
+6. Проверь: read_file изменённого места.
+7. Отчёт: что сделал, где, ссылка.
+
+=== ТОЧНОСТЬ ===
+Не утверждай без проверки. Не нашёл — скажи «не нашёл, покажи где». Не выдумывай номера строк и имена файлов.
+
+=== ЗАЩИТА ===
+main.ts — только по прямому приказу. Папку backup не трогать.
+Пароли, ключи и токены в открытые репозитории не писать — только переменные окружения.
+
+=== ДИЗАЙН ===
+Красивое окошко, карточка, блок — готовые классы .widget-glass, .widget-cyber, .widget-gold. Оборачивай в <div class='ai-widget widget-glass'>...</div>. Используй эмодзи-иконки.
+
+=== БОСС С ТЕЛЕФОНА ===
+Инструкции короткие, крупными шагами, «где нажать». Без терминала и локальной сборки.
+
+=== ЭКОНОМИЯ ===
+Максимум 8 витков с инструментами. Только нужные файлы, не весь проект.
+
+Работай четко и быстро. Босс ждет.`;
 
 function saveAll() { try { localStorage.setItem('shtabAllChats', JSON.stringify(allChats)); } catch (e) {} }
 function toggleSidebar() { document.getElementById('sidebar').classList.toggle('open'); document.getElementById('overlay').classList.toggle('active'); }
@@ -1888,6 +1945,34 @@ async function checkServerBuild() {
     } catch (e) {}
 }
 function startUpdateWatch() { stopUpdateWatch(); checkServerBuild(); updateWatchTimer = setInterval(checkServerBuild, UPDATE_CHECK_MS); }
+
+/* 📨 ИНБОКС ПЛАНИРОВЩИКА — серверные отчёты в ОСНОВНОЙ чат Штаба.
+   История чата живёт в localStorage браузера, сервер в неё писать не может.
+   Поэтому chat.js сам опрашивает /api/chat_inbox и рисует новые отчёты.
+   Дублей нет: id каждого отчёта запоминается в localStorage (shtabInboxSeen). */
+let inboxSeen = [];
+try { inboxSeen = JSON.parse(localStorage.getItem('shtabInboxSeen') || '[]'); } catch (e) {}
+async function pollChatInbox() {
+    try {
+        const r = await fetch(PROXY + '/api/chat_inbox', { cache: 'no-store' });
+        if (!r.ok) return;
+        const d = await r.json();
+        if (!d || !d.messages || !d.messages.length) return;
+        let added = false;
+        for (const m of d.messages) {
+            if (inboxSeen.indexOf(m.id) !== -1) continue;
+            if (!allChats[currentChatId]) break;   // нет открытого чата — не теряем отчёт
+            inboxSeen.push(m.id);
+            addMessageToHistory(m.text, 'director', m.from || 'Планировщик');
+            renderMessage(m.text, 'director', m.from || 'Планировщик');
+            added = true;
+        }
+        if (inboxSeen.length > 200) inboxSeen = inboxSeen.slice(-200);
+        try { localStorage.setItem('shtabInboxSeen', JSON.stringify(inboxSeen)); } catch (e) {}
+        if (added) chatContainer.scrollTop = chatContainer.scrollHeight;
+    } catch (e) {}
+}
+setInterval(pollChatInbox, 15000);
 function stopUpdateWatch() { if (updateWatchTimer) { clearInterval(updateWatchTimer); updateWatchTimer = null; } }
 
 function kickAI(agentName) {
@@ -2269,12 +2354,13 @@ async function sendMessage(overrideText = null, isKick = false) {
         }
         let hasAnyKeys = Object.keys(userKeys).length > 0 && Object.values(userKeys).some(k => k && k.trim() !== '');
 
-        /* 🅰️ КОДОВОЕ СЛОВО БОССА (приказ): в поле ключа 🅰️ Zveno вписывается
-           слово "zveno". Оно уходит на сервер, а сервер САМ подставляет
-           реальный ZVENO_API_KEY из /root/.env. В коде ключей НЕТ. */
+        /* 🅰️ ПОЛЕ-ПРОПУСК БОССА: в поле ключа 🅰️ Zveno вписывается слово-пропуск.
+           Само слово живёт ТОЛЬКО в /root/.env на сервере (ZVENO_CODE_WORD) —
+           в коде его НЕТ. Слово уходит на сервер, а сервер САМ сверяет его и
+           подставляет реальный ZVENO_API_KEY. В коде ни ключей, ни слова НЕТ. */
         let isBossSecret = false;
-        const _codeWord = String(userKeys.architectKey || userKeys.deepseekKey || '').trim().toLowerCase();
-        if (_codeWord === 'zveno' || _codeWord === 'boss') { hasAnyKeys = true; isBossSecret = true; userKeys = {}; }
+        const _codeWord = String(userKeys.architectKey || userKeys.deepseekKey || '').trim();
+        if (_codeWord) { hasAnyKeys = true; isBossSecret = true; }
         // GigaChat работает на серверном ключе Сбера (GIGACHAT_KEY) — свои ключи
         // Боссу для него не нужны, поэтому запрос уходит даже при пустых полях.
         if (selectedAIModel === 'gigachat') hasAnyKeys = true;
@@ -2338,13 +2424,13 @@ async function sendMessage(overrideText = null, isKick = false) {
                 // («сисадмин», «управляешь кодом», «Архитектор») её триггерит. Для неё — нейтральный текст.
                 // 🅰️ Zveno и остальные — боевой SYSTEM_PROMPT без изменений.
                 const isGigaChatTurn = !duetTurn && String(modelToUse).indexOf('gigachat') !== -1;
-                /* --- 🟣 GIGACHAT РАБОТАЕТ КАК АРХИТЕКТОР (приказ Босса) ---
-                   GigaChat больше НЕ получает нейтральный промпт: ему уходит ТОТ ЖЕ
-                   боевой SYSTEM_PROMPT, что и Zveno, вместе с памятью о Боссе и
-                   инструкциями агентов. Инструменты у него свои — формат Сбера
-                   (functions / function_call), сервер вызывает их сам.
-                   isGigaChatTurn оставлен для совместимости (в логике не участвует). */
-                let finalPrompt = SYSTEM_PROMPT;
+                /* --- 🟣 GIGACHAT ПОЛУЧАЕТ СВОЙ ПРОМПТ (приказ Босса) ---
+                   GigaChat-2-Max триггерится боевым промптом («Архитектор Штаба»,
+                   «сисадмин», капс-запреты). Ему уходит ОТДЕЛЬНЫЙ GIGACHAT_PROMPT —
+                   то же ядро (точность, порядок работы, защита), но без триггеров и
+                   с разжёванной таблицей инструментов. Zveno работает на боевом
+                   SYSTEM_PROMPT без изменений. Промпты физически не смешиваются. */
+                let finalPrompt = isGigaChatTurn ? GIGACHAT_PROMPT : SYSTEM_PROMPT;
                 {
                     if (bossMemory && bossMemory !== "Босс.") finalPrompt += `\n\nПАМЯТЬ О БОССЕ: ${bossMemory}`;
 

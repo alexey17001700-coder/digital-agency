@@ -11,7 +11,7 @@ const ZVENO_MODEL = "deepseek/deepseek-v4.1-flash";
 // =========================================
 /* ❗ В ШТАБЕ СТРОГО ДВА КАНАЛА (приказ Босса): 🅰️ Zveno и 🟣 GigaChat.
    Никаких бесплатных моделей, никаких списков и никакого автоперебора. */
-const ZVENO_CODE_WORD = "zveno";   // кодовое слово Босса: сервер сам подставит ZVENO_API_KEY из /root/.env
+const ZVENO_CODE_WORD = (Deno.env.get("ZVENO_CODE_WORD") || "").trim().toLowerCase();   // кодовое слово Босса живёт ТОЛЬКО в /root/.env — в коде его НЕТ
 
 /* 💰 РЕЖИМ ЭКОНОМИИ ТОКЕНОВ И КЭША — ОБЯЗАТЕЛЬНО К ИСПОЛНЕНИЮ.
    Вставляется в системный промт каждого канала (Zveno / GigaChat).
@@ -143,12 +143,15 @@ const HACKER_PROMPT = `[СИСТЕМА: РЕЖИМ «ХАКЕР» — ИГРА-�
 
 /* Приклеивает блоки анти-вранья, экономии и лимита витков к системному промту канала.
    Дублей не ставит: проверка по заголовкам блоков. */
-function withEconomy(systemPrompt: string, isHackerMode = false): string {
+function withEconomy(systemPrompt: string, isHackerMode = false, skipEconomy = false): string {
     let out = systemPrompt || "";
     if (out.indexOf("АНТИ-ВРАНЬЁ") === -1) {
         out = out ? out + "\n\n" + ANTI_LIE_PROMPT : ANTI_LIE_PROMPT;
     }
-    if (out.indexOf("РЕЖИМ ЭКОНОМИИ ТОКЕНОВ") === -1) {
+    /* 🟣 GigaChat НЕ получает блок «РЕЖИМ ЭКОНОМИИ ТОКЕНОВ» (skipEconomy=true):
+       его капсовый тон триггерит фильтры Сбера и заставляет модель отчитываться
+       вместо работы. Для 🅰️ Zveno блок остаётся как был. */
+    if (!skipEconomy && out.indexOf("РЕЖИМ ЭКОНОМИИ ТОКЕНОВ") === -1) {
         out = out ? out + "\n\n" + ECONOMY_PROMPT : ECONOMY_PROMPT;
     }
     if (out.indexOf("ЖЁСТКИЙ ЛИМИТ ВИТКОВ") === -1) {
@@ -335,6 +338,16 @@ function b64EncodeUnicode(str: string): string {
     let binStr = "";
     for (let i = 0; i < bytes.length; i++) binStr += String.fromCharCode(bytes[i]);
     return btoa(binStr);
+}
+
+/* 🔓 ОБРАТНАЯ К b64EncodeUnicode: base64 → UTF-8 строка.
+   БЫЛ БАГ: чтение файлов шло через голый atob() → кириллица превращалась
+   в кракозябры. */
+function b64DecodeUnicode(b64: string): string {
+    const binStr = atob(String(b64).replace(/\n/g, ""));
+    const bytes = new Uint8Array(binStr.length);
+    for (let i = 0; i < binStr.length; i++) bytes[i] = binStr.charCodeAt(i);
+    return new TextDecoder("utf-8").decode(bytes);
 }
 
 async function updateFileInRepo(path: string, content: string, repoName: string = REPO_NAME) {
@@ -850,7 +863,7 @@ const TOOLS = [
         type: "function",
         function: {
             name: "list_github_repos",
-            description: "Возвращает список всех репозиториев пользователя на GitHub.",
+            description: "Возвращает список ВСЕХ репозиториев пользователя на GitHub (имена и описания). НЕ ПУТАЙ с list_repo_files — тот отдаёт файлы ВНУТРИ одного репозитория. Просят «список репозиториев» — вызывай ЭТОТ инструмент.",
             parameters: { type: "object", properties: {} }
         }
     },
@@ -912,7 +925,7 @@ const TOOLS = [
         type: "function",
         function: {
             name: "get_workflow_status",
-            description: "Возвращает статус последнего прогона GitHub Actions (success, failure, in_progress).",
+            description: "Возвращает статус последнего прогона GitHub Actions (queued, in_progress, success, failure).",
             parameters: {
                 type: "object",
                 properties: {
@@ -1026,7 +1039,7 @@ const TOOLS = [
                 required: ["url", "path"]
             }
         }
-    }
+    },
 ];
 
 // =========================================
@@ -1537,13 +1550,13 @@ async function runVisionTest(userKey: string = ""): Promise<string> {
 async function callZvenoAI(messages: any[], userKeys: any = {}, isBoss: boolean = false): Promise<string> {
     /* 🅰️ КАНАЛ ZVENO — ЛИНЕЙНО, БЕЗ ПЕРЕБОРА И БЕЗ РЕЗЕРВОВ.
        Ключ ВСЕГДА серверный: ZVENO_API_KEY из /root/.env. В коде ключей НЕТ.
-       Босс в Штабе вводит кодовое слово ("zveno") — оно лишь подтверждает
+       Босс в Штабе вводит кодовое слово — оно лишь подтверждает
        вход в канал; реальный ключ подставляет сервер. */
     const apiKey = Deno.env.get("ZVENO_API_KEY");
     if (!apiKey) throw new Error("ZVENO_API_KEY не задан на сервере (/root/.env)");
 
     const codeWord = String((userKeys && (userKeys.architectKey || userKeys.zveno)) || "").trim();
-    zlog(`[ZVENO] канал Архитектора, модель ${ZVENO_MODEL}, ключ: серверный${codeWord ? ` (кодовое слово: ${codeWord.toLowerCase() === ZVENO_CODE_WORD ? "верное" : "иное"})` : ""}`);
+    zlog(`[ZVENO] канал Архитектора, модель ${ZVENO_MODEL}, ключ: серверный${codeWord ? ` (кодовое слово: ${ZVENO_CODE_WORD && codeWord.toLowerCase() === ZVENO_CODE_WORD ? "верное" : "иное"})` : ""}`);
 
     const activeModel = ZVENO_MODEL;
     const activeTools: any[] = TOOLS;
@@ -2639,6 +2652,18 @@ Deno.serve(async (request) => {
         return await handleVideoSearch(request);
     }
 
+    // 📨 ИНБОКС ЧАТА — chat.js забирает отсюда сообщения для чата.
+    // Читаем из файла-очереди: переживает перезапуск сервера.
+    if (new URL(request.url).pathname === "/api/chat_inbox") {
+        try {
+            const raw = await Deno.readTextFile(CHAT_INBOX_FILE);
+            const parsed = JSON.parse(raw);
+            return json({ success: true, messages: Array.isArray(parsed) ? parsed : [] });
+        } catch (_e) {
+            return json({ success: true, messages: CHAT_INBOX });
+        }
+    }
+
     /* 🌐 GET БОЛЬШЕ НЕ ОТДАЁТ 405 (был источник путаницы при проверке озвучки).
        GET /tts?text=Привет — сервер сразу отдаёт mp3: удобно проверить в браузере.
        GET /tts без текста — короткий JSON «сервер жив, озвучка на месте».
@@ -2794,10 +2819,15 @@ Deno.serve(async (request) => {
             try {
                 const _msgs = body.messages;
                 const _isHacker = body.isHackerMode === true;
+                /* 🟣 Определяем канал GigaChat ДО сборки промпта:
+                   ему блок экономии токенов не приклеиваем (см. withEconomy). */
+                const _mdl = body.model;
+                const _isGC = (typeof _mdl === "string" && /gigachat/i.test(_mdl)) ||
+                    (Array.isArray(_mdl) && _mdl.some((x: any) => /gigachat/i.test(String(x))));
                 if (Array.isArray(_msgs)) {
                     const _si = _msgs.findIndex((m: any) => m && m.role === "system");
-                    if (_si !== -1) _msgs[_si].content = withEconomy(_msgs[_si].content, _isHacker);
-                    else _msgs.unshift({ role: "system", content: withEconomy("", _isHacker) });
+                    if (_si !== -1) _msgs[_si].content = withEconomy(_msgs[_si].content, _isHacker, _isGC);
+                    else _msgs.unshift({ role: "system", content: withEconomy("", _isHacker, _isGC) });
                 }
             } catch (_e) { /* не массив — пропускаем */ }
             const userKeys = body.userKeys || {};
@@ -2865,3 +2895,28 @@ Deno.serve(async (request) => {
         return json({ success: false, error: msg }, 500);
     }
 });
+
+// 📨 ИНБОКС ЧАТА ШТАБА — серверные отчёты для ОСНОВНОГО чата.
+// История основного чата живёт в браузере (localStorage: shtabAllChats),
+// сервер в неё писать не может. Поэтому сервер кладёт отчёт в очередь,
+// а chat.js забирает её через GET /api/chat_inbox и рисует в ленте.
+const CHAT_INBOX_FILE = Deno.env.get("CHAT_INBOX_FILE") || "/root/chat_inbox.json";
+let CHAT_INBOX: { id: string; t: string; text: string; from: string }[] = [];
+
+async function loadChatInbox(): Promise<void> {
+    try {
+        const raw = await Deno.readTextFile(CHAT_INBOX_FILE);
+        const parsed = JSON.parse(raw);
+        if (Array.isArray(parsed)) CHAT_INBOX = parsed;
+    } catch (_e) { /* файла ещё нет — стартуем с пустой очереди */ }
+}
+
+async function saveChatInbox(): Promise<void> {
+    try {
+        await Deno.writeTextFile(CHAT_INBOX_FILE, JSON.stringify(CHAT_INBOX, null, 2));
+    } catch (e) { console.error("chat_inbox write error:", e); }
+}
+
+await loadChatInbox();
+
+// (Планировщик удалён по приказу Босса)
