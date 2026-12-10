@@ -341,8 +341,8 @@ function b64EncodeUnicode(str: string): string {
 }
 
 /* 🔓 ОБРАТНАЯ К b64EncodeUnicode: base64 → UTF-8 строка.
-   БЫЛ БАГ: чтение _TASKS.json шло через голый atob() → кириллица превращалась
-   в кракозябры, а update_task/schedule_task затирали текст задачи мусором. */
+   БЫЛ БАГ: чтение файлов шло через голый atob() → кириллица превращалась
+   в кракозябры. */
 function b64DecodeUnicode(b64: string): string {
     const binStr = atob(String(b64).replace(/\n/g, ""));
     const bytes = new Uint8Array(binStr.length);
