@@ -543,11 +543,12 @@
         },
         {
             title: 'Шаг 2. Проверить .env и ssl',
-            note: 'Ключи лежат в /root/.env (Zveno, GitHub, VAPID, BOSS_KEY) — код читает их оттуда при старте через --env-file. УДАЛЯТЬ /root/.env НЕЛЬЗЯ. Если .env или папки /root/ssl нет — восстановить из /root/SAFE_BACKUP. Если нет НИ .env, НИ SAFE_BACKUP — СТОП: ключи восстановить нечем, нужен Босс.',
+            note: 'Ключи лежат в /root/.env (ZVENO_*, GITHUB_*, VAPID_*, BOSS_KEY) — оба сервера (Штаб и Чат) читают их оттуда при старте через --env-file. УДАЛЯТЬ /root/.env НЕЛЬЗЯ. Если .env или папки /root/ssl нет — восстановить из /root/SAFE_BACKUP. Если нет НИ .env, НИ SAFE_BACKUP — СТОП: ключи восстановить нечем, нужен Босс.',
             cmds: [
-                'ls -la /root/.env /root/ssl/',
+                'ls -la /root/.env',
+                'ls -la /root/ssl/',
                 'ls -la /root/SAFE_BACKUP/',
-                'cp -a /root/SAFE_BACKUP/.env /root/.env',
+                'cp /root/SAFE_BACKUP/.env /root/.env',
                 'cp -a /root/SAFE_BACKUP/ssl /root/ssl'
             ]
         },
