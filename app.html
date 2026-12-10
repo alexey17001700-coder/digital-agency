@@ -553,7 +553,7 @@
         },
         {
             title: 'Шаг 3. Проверить/обновить SSL-сертификаты',
-            note: 'Сертификаты генерирует acme.sh и кладёт в /root/.acme.sh/shtab-boss.duckdns.org_ecc/ (файлы fullchain.cer и key.pem). Для Caddy их надо скопировать в /root/ssl/cert.pem и /root/ssl/key.pem.',
+            note: 'Сертификаты генерирует acme.sh и кладёт в /root/.acme.sh/shtab-boss.duckdns.org_ecc/ (файлы fullchain.cer и key.pem). Caddy читает их НЕ оттуда, а из /root/ssl/ — поэтому копируем. После обновления сертификата обязательно перезапустить Caddy, иначе отдаст старый. Если папки acme.sh нет — сертификат выпускать заново (отдельная процедура).',
             cmds: [
                 'ls -la /root/.acme.sh/shtab-boss.duckdns.org_ecc/',
                 'cp /root/.acme.sh/shtab-boss.duckdns.org_ecc/fullchain.cer /root/ssl/cert.pem',
