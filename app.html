@@ -527,70 +527,71 @@
     </div>
 
     <script>
-    // Пошаговая инструкция по аварийному восстановлению (VIVO -> Termux -> Ubuntu).
-    // Источник: SERVER_DIAGNOSTICS.md, разделы 2.1 и 12 (полная карта сервера).
+    // Пошаговая инструкция по аварийному восстановлению (VIVO Y17 -> Termux -> Ubuntu root).
+    // Источник: SERVER_DIAGNOSTICS.md — «Архитектура и ключи», «Эталонные скрипты»,
+    // «Пошаговое восстановление (с нуля)».
     // ВАЖНО: фронтенда на сервере НЕТ. Страница Штаба грузится с GitHub Pages,
     // сервер отдаёт только API. Поэтому на сервере лежит ТОЛЬКО main.ts.
     const RECOVERY_STEPS = [
         {
-            title: 'Шаг 0. Карта сервера — что где лежит',
-            note: 'Штаб = API на :8000 (страница грузится с GitHub Pages, на сервере фронтенда нет). Чат = :8001. Caddy = :8443, домен shtab-boss.duckdns.org. Всё живёт в /root.',
+            title: 'Шаг 1. Зайти в Ubuntu',
+            note: 'Сервер живёт на Vivo Y17: Termux -> proot-distro Ubuntu (root). Всё лежит в /root. Код Штаба — /root/main.ts (порт 8000), код чата — /root/nexus_ws/main.ts (порт 8001), Caddy — порт 8443, домен shtab-boss.duckdns.org.',
             cmds: [
                 'proot-distro login ubuntu',
-                'ls -la /root/',
-                'cat /root/Caddyfile'
+                'ls -la /root/'
             ]
         },
         {
-            title: 'Шаг 1. Диагностика — что именно упало',
-            note: 'Сначала смотрим, кто жив, и только потом поднимаем. Логи: shtab.log (Штаб), chat.log (Чат), caddy.log (SSL), sync.log (курьер), zveno.log (модели и GigaChat).',
+            title: 'Шаг 2. Проверить .env и ssl',
+            note: 'Ключи лежат в /root/.env (Zveno, GitHub, VAPID, BOSS_KEY) — код читает их оттуда при старте. УДАЛЯТЬ /root/.env НЕЛЬЗЯ. Если .env или папки /root/ssl нет — восстановить из /root/SAFE_BACKUP.',
             cmds: [
-                'bash /root/status.sh',
-                'ps aux | grep -E "deno|caddy" | grep -v grep',
-                'tail -n 20 /root/shtab.log /root/chat.log /root/caddy.log /root/sync.log'
+                'ls -la /root/.env /root/ssl/',
+                'ls -la /root/SAFE_BACKUP/',
+                'cp -a /root/SAFE_BACKUP/.env /root/.env',
+                'cp -a /root/SAFE_BACKUP/ssl /root/ssl'
             ]
         },
         {
-            title: 'Вкладка 1: ШТАБ (порт 8000)',
-            note: 'Имена переменных именно GITHUB_OWNER и GITHUB_REPO. Секреты лежат в /root/.env — подхватываем их одной строкой. Проверка ключа GigaChat: grep -c GIGACHAT_KEY /root/.env',
+            title: 'Шаг 3. Проверить/обновить SSL-сертификаты',
+            note: 'Сертификаты генерирует acme.sh и кладёт в /root/.acme.sh/shtab-boss.duckdns.org_ecc/ (файлы fullchain.cer и key.pem). Для Caddy их надо скопировать в /root/ssl/cert.pem и /root/ssl/key.pem.',
             cmds: [
-                'cd /root',
-                'set -a; . /root/.env; set +a',
-                'deno run --allow-net --allow-env --allow-read --allow-write --allow-run --watch main.ts'
+                'ls -la /root/.acme.sh/shtab-boss.duckdns.org_ecc/',
+                'cp /root/.acme.sh/shtab-boss.duckdns.org_ecc/fullchain.cer /root/ssl/cert.pem',
+                'cp /root/.acme.sh/shtab-boss.duckdns.org_ecc/key.pem /root/ssl/key.pem'
             ]
         },
         {
-            title: 'Вкладка 2: CADDY (SSL / порт 8443)',
-            note: 'Caddyfile: https_port 8443, /ws* и /stats* → 8001, /tts* и остальное → 8000. Сертификаты в /root/ssl/. Сначала проверь, есть ли бинарник в системе — качать заново только если нет.',
+            title: 'Шаг 4. Запустить сервер',
+            note: 'Скрипт /root/start_all.sh обнуляет логи, читает /root/.env, убивает старые процессы (caddy, deno, sync.sh) и поднимает всё в фоне с флагом --watch. Логи: shtab.log, chat.log, caddy.log, sync.log.',
             cmds: [
-                'which caddy || ls -l /root/caddy*',
-                '# если бинарника нет — скачать заново:',
-                'curl -L -o /root/caddy-linux-arm64 "https://caddyserver.com/api/download?os=linux&arch=arm64" && chmod +x /root/caddy-linux-arm64',
-                'caddy run --config /root/Caddyfile'
+                'bash /root/start_all.sh'
             ]
         },
         {
-            title: 'Вкладка 3: SYNC (Курьер)',
-            note: 'Тянет ТОЛЬКО main.ts с GitHub каждые 3 секунды и кладёт в /root/main.ts (старый — в main.ts.bak). Зависнет и будет молчать — это нормально.',
-            cmds: ['cd /root', 'bash sync.sh']
-        },
-        {
-            title: 'Вкладка 4: ЧАТ (порт 8001)',
-            note: 'Сервер чата лежит в /root/nexus_ws. Секреты push-уведомлений — в /root/.nexus_ws_env.',
+            title: 'Шаг 5. Проверить статус',
+            note: 'Скрипт /root/status.sh проверяет порты 8000 (Штаб), 8001 (Чат), 8443 (Caddy) и процесс sync.sh (курьер).',
             cmds: [
-                'cd /root/nexus_ws',
-                'set -a; . /root/.nexus_ws_env; set +a',
-                'deno run --allow-net --allow-env --allow-read --allow-run main.ts'
+                'bash /root/status.sh'
             ]
         },
         {
-            title: 'Проверка после подъёма',
-            note: 'Штаб на GET отвечает 405 — это НОРМА (он принимает только POST). Боевой тест — POST-запрос ниже. Ответ с текстом = сервер жив.',
+            title: 'Шаг 6. Если что-то упало — смотреть логи',
+            note: 'Штаб на GET отвечает 405 — это НОРМА (принимает только POST). Боевой тест — POST-запрос ниже. Ответ с текстом = сервер жив.',
             cmds: [
+                'tail -n 20 /root/shtab.log',
+                'tail -n 20 /root/chat.log',
                 'curl -s -o /dev/null -w "Shtab: %{http_code}\\n" http://localhost:8000/',
-                'curl -s -o /dev/null -w "Chat:  %{http_code}\\n" http://localhost:8001/',
-                'curl -sk -o /dev/null -w "Caddy: %{http_code}\\n" https://localhost:8443/',
                 'curl -s -X POST http://localhost:8000/ -H "Content-Type: application/json" -d \'{"messages":[{"role":"user","content":"Куку"}],"model":""}\' | head -c 300'
+            ]
+        },
+        {
+            title: 'Ручной подъём по сервисам (если start_all.sh недоступен)',
+            note: 'Штаб: секреты из /root/.env. Caddy: бинарник искать в системе, качать заново только если нет. Sync: тянет main.ts с GitHub каждые 3 сек. Чат: лежит в /root/nexus_ws.',
+            cmds: [
+                'cd /root && set -a; . /root/.env; set +a; deno run --allow-net --allow-env --allow-read --allow-write --allow-run --watch main.ts',
+                'cd /root && caddy run --config Caddyfile',
+                'cd /root && bash sync.sh',
+                'cd /root/nexus_ws && deno run --allow-net --allow-env --allow-read --allow-write --allow-run --watch main.ts'
             ]
         },
         {
@@ -603,9 +604,12 @@
             ]
         },
         {
-            title: '⚡ Быстрый подъём одной командой',
-            note: 'Если не хочется открывать 4 вкладки — поднять всё разом. Секреты (ZVENO_API_KEY, GITHUB_TOKEN, GIGACHAT_KEY, VAPID_*) задать в окружении ДО запуска. Логи: /root/shtab.log, /root/chat.log, /root/caddy.log, /root/sync.log.',
-            cmds: ['bash /root/start_all.sh']
+            title: '📜 Эталонные скрипты — где взять',
+            note: 'Полные тексты start_all.sh и status.sh лежат в SERVER_DIAGNOSTICS.md, раздел «ЭТАЛОННЫЕ СКРИПТЫ». Если скрипт потерян — восстановить оттуда word-for-word.',
+            cmds: [
+                'cat /root/start_all.sh',
+                'cat /root/status.sh'
+            ]
         }
     ];
 
