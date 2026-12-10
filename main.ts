@@ -2751,7 +2751,7 @@ Deno.serve(async (request) => {
         return await handleVideoSearch(request);
     }
 
-    // 📨 ИНБОКС ЧАТА — chat.js забирает отсюда отчёты планировщика.
+    // 📨 ИНБОКС ЧАТА — chat.js забирает отсюда сообщения для чата.
     // Читаем из файла-очереди: переживает перезапуск сервера.
     if (new URL(request.url).pathname === "/api/chat_inbox") {
         try {
