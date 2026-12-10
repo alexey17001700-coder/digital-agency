@@ -646,13 +646,14 @@
         },
         {
             title: '✅ Чек-лист «Сервер жив»',
-            note: 'Финальная проверка после восстановления. Все пункты должны выполниться без ошибок.',
+            note: 'Финальная проверка после восстановления. Все пункты должны выполниться без ошибок. Последний пункт — домен должен открываться снаружи.',
             cmds: [
                 'proot-distro login ubuntu',
                 'ls -la /root/.env',
                 'ls -la /root/ssl/',
                 'bash /root/start_all.sh',
-                'bash /root/status.sh'
+                'bash /root/status.sh',
+                'curl -s -o /dev/null -w "Caddy: %{http_code}\\n" https://shtab-boss.duckdns.org:8443/'
             ]
         }
     ];
