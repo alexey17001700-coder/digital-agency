@@ -576,10 +576,12 @@
         },
         {
             title: 'Шаг 6. Если что-то упало — смотреть логи',
-            note: 'Штаб на GET отвечает 405 — это НОРМА (принимает только POST). Боевой тест — POST-запрос ниже. Ответ с текстом = сервер жив.',
+            note: 'Сначала дать сервисам 3–5 сек на старт. Четыре лога: shtab.log (Штаб), chat.log (Чат), caddy.log (Caddy), sync.log (курьер). Штаб на GET отвечает 405 — это НОРМА (принимает только POST). Боевой тест — POST-запрос ниже. Ответ с текстом = сервер жив.',
             cmds: [
                 'tail -n 20 /root/shtab.log',
                 'tail -n 20 /root/chat.log',
+                'tail -n 20 /root/caddy.log',
+                'tail -n 20 /root/sync.log',
                 'curl -s -o /dev/null -w "Shtab: %{http_code}\\n" http://localhost:8000/',
                 'curl -s -X POST http://localhost:8000/ -H "Content-Type: application/json" -d \'{"messages":[{"role":"user","content":"Куку"}],"model":""}\' | head -c 300'
             ]
