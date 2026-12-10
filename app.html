@@ -606,11 +606,52 @@
             ]
         },
         {
-            title: '📜 Эталонные скрипты — где взять',
-            note: 'Полные тексты start_all.sh и status.sh лежат в SERVER_DIAGNOSTICS.md, раздел «ЭТАЛОННЫЕ СКРИПТЫ». Если скрипт потерян — восстановить оттуда word-for-word.',
+            title: '📜 Эталонный start_all.sh (проверен на сервере)',
+            note: 'Если скрипт потерян: nano /root/start_all.sh → вставить текст ниже → Ctrl+O, Enter, Ctrl+X → chmod +x /root/start_all.sh. Копировать word-for-word, ничего не «улучшать».',
             cmds: [
-                'cat /root/start_all.sh',
-                'cat /root/status.sh'
+                '#!/bin/bash',
+                'cd /root',
+                '> /root/shtab.log',
+                '> /root/chat.log',
+                '> /root/caddy.log',
+                '> /root/sync.log',
+                'source /root/.env',
+                'pkill -f caddy',
+                'pkill -f "deno run"',
+                'pkill -f sync.sh',
+                'sleep 2',
+                'cd /root && setsid nohup deno run --allow-net --allow-env --allow-read --allow-write --allow-run --watch --env-file=.env main.ts > /root/shtab.log 2>&1 &',
+                'cd /root/nexus_ws && setsid nohup deno run --allow-net --allow-env --allow-read --allow-write --allow-run --watch main.ts > /root/chat.log 2>&1 &',
+                'sleep 3',
+                'cd /root && setsid nohup caddy run --config Caddyfile > /root/caddy.log 2>&1 &',
+                'cd /root && setsid nohup bash sync.sh > /root/sync.log 2>&1 &',
+                'echo "Все сервисы запущены."'
+            ]
+        },
+        {
+            title: '📜 Эталонный status.sh (проверен на сервере)',
+            note: 'Если скрипт потерян: nano /root/status.sh → вставить текст ниже → Ctrl+O, Enter, Ctrl+X → chmod +x /root/status.sh.',
+            cmds: [
+                '#!/bin/bash',
+                'echo "======================================"',
+                'echo "        СТАТУС СЕРВЕРОВ VIVO          "',
+                'echo "======================================"',
+                'if netstat -tulpn 2>/dev/null | grep -q ":8000 "; then echo "[✅ РАБОТАЕТ] SHTAB (8000)"; else echo "[❌ УПАЛ] SHTAB (8000)"; fi',
+                'if netstat -tulpn 2>/dev/null | grep -q ":8001 "; then echo "[✅ РАБОТАЕТ] CHAT (8001)"; else echo "[❌ УПАЛ] CHAT (8001)"; fi',
+                'if netstat -tulpn 2>/dev/null | grep -q ":8443 "; then echo "[✅ РАБОТАЕТ] CADDY (8443)"; else echo "[❌ УПАЛ] CADDY (8443)"; fi',
+                'if pgrep -f "sync.sh" > /dev/null; then echo "[✅ РАБОТАЕТ] SYNC (курьер)"; else echo "[❌ УПАЛ] SYNC (курьер)"; fi',
+                'echo "======================================"'
+            ]
+        },
+        {
+            title: '✅ Чек-лист «Сервер жив»',
+            note: 'Финальная проверка после восстановления. Все пункты должны выполниться без ошибок.',
+            cmds: [
+                'proot-distro login ubuntu',
+                'ls -la /root/.env',
+                'ls -la /root/ssl/',
+                'bash /root/start_all.sh',
+                'bash /root/status.sh'
             ]
         }
     ];
