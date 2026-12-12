@@ -309,6 +309,20 @@
             try { parent.postMessage({ type: 'shtab-replay-preview' }, '*'); } catch (e) {}
         };
 
+        // СБОРКА КАДРА: сообщаем оболочке (index.html), какая сборка app.html
+        // сейчас на экране. Без этого сигнала оболочка считает кадр устаревшим
+        // и бесконечно подменяет его (hotSwap) → чёрный/белый экран.
+        (function reportFrameBuild() {
+            if (window.parent === window) return;   // открыт напрямую — оболочки нет
+            const send = (b) => {
+                try { window.parent.postMessage({ type: 'shtab-frame-build', build: b }, '*'); } catch (e) {}
+            };
+            fetch('shtab_version.json?v=' + Date.now(), { cache: 'no-store' })
+                .then(r => r.json())
+                .then(j => send(parseInt(j.build, 10) || 0))
+                .catch(() => {});
+        })();
+
         window.addEventListener('DOMContentLoaded', async () => {
             // РЕЖИМ «ЧАТ ОТДЕЛЬНО»: app.html?chatonly=1 — прячем агентов и панели,
             // чат занимает весь экран. Открывается кнопкой 🪟 Чат отдельно.
