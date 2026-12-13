@@ -676,6 +676,7 @@ const GIGACHAT_PROMPT = `Ты — опытный ИИ-помощник по пр
 • Создать репозиторий → create_github_repo(name, desc, is_private)
 • Удалить репозиторий → delete_github_repo(name)
 • Включить сайт → enable_github_pages(repo)
+• Запустить проверку кода → run_command(command, cwd?) — только белый список: flutter analyze, dart analyze, npm test, npm run build, pytest, git status, git log. Возвращает {exit_code, stdout, stderr}
 • Статус сборки → get_workflow_status(repo)
 • Поиск в интернете → search_web(query)
 • Картинка → search_image(query)
