@@ -1485,6 +1485,12 @@ if (name === "create_github_repo") {
                 return JSON.stringify({ exit_code: -1, stdout: "", stderr: "Команда запрещена. Разрешено только: " + ALLOWED_CMDS.join(", ") }, null, 2);
             }
             const workDir = (args.cwd && typeof args.cwd === "string" && args.cwd.trim()) ? args.cwd.trim() : Deno.cwd();
+            // 🛡 cwd ТОЛЬКО внутри разрешённых папок: ".", "./...", window_calc, digital-agency.
+            const RELATIVE_OK = workDir === "." || workDir === "./" || workDir.startsWith("./");
+            const ABS_OK = /(^|\/)(window_calc|digital-agency)(\/|$)/.test(workDir);
+            if (!RELATIVE_OK && !ABS_OK) {
+                return JSON.stringify({ exit_code: -1, stdout: "", stderr: "cwd вне разрешённых: разрешено \".\", \"./...\", папки window_calc и digital-agency" }, null, 2);
+            }
             const argv = rawCmd.split(" ");
             const cut4000 = (s: string) => s.length > 4000 ? s.slice(0, 4000) + "\n...[обрезано до 4000 символов]" : s;
             try {
