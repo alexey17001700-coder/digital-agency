@@ -1492,6 +1492,19 @@ if (name === "create_github_repo") {
                 return JSON.stringify({ exit_code: -1, stdout: "", stderr: "cwd вне разрешённых: разрешено \".\", \"./...\", папки window_calc и digital-agency" }, null, 2);
             }
             const argv = rawCmd.split(" ");
+            /* 🛡 flutter/dart часто отсутствует в PATH процесса Deno — ищем бинарник в типовых местах SDK. */
+            const FLUTTER_DIRS = ["/root/flutter/bin", "/opt/flutter/bin", "/usr/local/flutter/bin", "/usr/lib/flutter/bin"];
+            if (argv[0] === "flutter" || argv[0] === "dart") {
+                for (const p of FLUTTER_DIRS) {
+                    try {
+                        await Deno.stat(p + "/" + argv[0]);
+                        argv[0] = p + "/" + argv[0];
+                        break;
+                    } catch (_e) { /* нет такого пути — идём дальше */ }
+                }
+            }
+            /* 🛡 PATH для дочернего процесса: папки Flutter SDK впереди системных. */
+            const CHILD_PATH = FLUTTER_DIRS.join(":") + ":" + (Deno.env.get("PATH") || "") + ":/usr/local/bin:/usr/bin:/bin";
             const cut4000 = (s: string) => s.length > 4000 ? s.slice(0, 4000) + "\n...[обрезано до 4000 символов]" : s;
             try {
                 const child = new Deno.Command(argv[0], {
