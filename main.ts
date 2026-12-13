@@ -1510,6 +1510,7 @@ if (name === "create_github_repo") {
                 const child = new Deno.Command(argv[0], {
                     args: argv.slice(1),
                     cwd: workDir,
+                    env: { ...Deno.env.toObject(), PATH: CHILD_PATH },
                     stdout: "piped",
                     stderr: "piped"
                 }).spawn();
