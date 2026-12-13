@@ -1047,6 +1047,21 @@ const TOOLS = [
             }
         }
     },
+    {
+        type: "function",
+        function: {
+            name: "run_command",
+            description: "Запускает РАЗРЕШЁННУЮ команду проверки кода и возвращает JSON {exit_code, stdout, stderr}. Белый список: flutter analyze, dart analyze, npm test, npm run build, pytest, git status, git log. Таймаут 120 сек, вывод обрезается до 4000 символов. Используй для РЕАЛЬНОЙ проверки после правок: прочитать файл обратно недостаточно.",
+            parameters: {
+                type: "object",
+                properties: {
+                    command: { type: "string", description: "Команда из белого списка, например: flutter analyze --no-fatal-infos --no-fatal-warnings" },
+                    cwd: { type: "string", description: "Рабочая папка (необязательно), например /root/window_calc" }
+                },
+                required: ["command"]
+            }
+        }
+    },
 ];
 
 // =========================================
