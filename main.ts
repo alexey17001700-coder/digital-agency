@@ -1479,7 +1479,7 @@ if (name === "create_github_repo") {
             /* 🛡 ТОЛЬКО БЕЛЫЙ СПИСОК. Произвольный shell модели не даём — иначе она
                сможет выполнить на сервере что угодно. Таймаут 120 сек, вывод 4000 симв. */
             const rawCmd = String(args.command || "").trim().replace(/\s+/g, " ");
-            const ALLOWED_CMDS = ["flutter analyze", "dart analyze", "npm test", "npm run build", "pytest", "git status", "git log"];
+            const ALLOWED_CMDS = ["flutter analyze", "dart analyze", "flutter --version", "flutter doctor", "which flutter", "which dart", "find /root -maxdepth 4 -name flutter -type f", "ls /root", "echo", "npm test", "npm run build", "pytest", "git status", "git log"];
             const isAllowed = ALLOWED_CMDS.some(p => rawCmd === p || rawCmd.startsWith(p + " "));
             if (!rawCmd || !isAllowed) {
                 return JSON.stringify({ exit_code: -1, stdout: "", stderr: "Команда запрещена. Разрешено только: " + ALLOWED_CMDS.join(", ") }, null, 2);
