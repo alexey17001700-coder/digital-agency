@@ -1475,6 +1475,40 @@ if (name === "create_github_repo") {
             }
         }
 
+        if (name === "run_command") {
+            /* 🛡 ТОЛЬКО БЕЛЫЙ СПИСОК. Произвольный shell модели не даём — иначе она
+               сможет выполнить на сервере что угодно. Таймаут 120 сек, вывод 4000 симв. */
+            const rawCmd = String(args.command || "").trim().replace(/\s+/g, " ");
+            const ALLOWED_CMDS = ["flutter analyze", "dart analyze", "npm test", "npm run build", "pytest", "git status", "git log"];
+            const isAllowed = ALLOWED_CMDS.some(p => rawCmd === p || rawCmd.startsWith(p + " "));
+            if (!rawCmd || !isAllowed) {
+                return JSON.stringify({ exit_code: -1, stdout: "", stderr: "Команда запрещена. Разрешено только: " + ALLOWED_CMDS.join(", ") }, null, 2);
+            }
+            const workDir = (args.cwd && typeof args.cwd === "string" && args.cwd.trim()) ? args.cwd.trim() : Deno.cwd();
+            const argv = rawCmd.split(" ");
+            const cut4000 = (s: string) => s.length > 4000 ? s.slice(0, 4000) + "\n...[обрезано до 4000 символов]" : s;
+            try {
+                const child = new Deno.Command(argv[0], {
+                    args: argv.slice(1),
+                    cwd: workDir,
+                    stdout: "piped",
+                    stderr: "piped"
+                }).spawn();
+                const timer = setTimeout(() => { try { child.kill("SIGKILL"); } catch (_e) { /* уже завершилась */ } }, 120000);
+                const out = await child.output();
+                clearTimeout(timer);
+                const dec = new TextDecoder();
+                return JSON.stringify({
+                    exit_code: out.code,
+                    stdout: cut4000(dec.decode(out.stdout)),
+                    stderr: cut4000(dec.decode(out.stderr)),
+                    cwd: workDir
+                }, null, 2);
+            } catch (e: any) {
+                return JSON.stringify({ exit_code: -1, stdout: "", stderr: "Ошибка запуска: " + e.message }, null, 2);
+            }
+        }
+
         return `Ошибка: неизвестный инструмент "${name}".`;
     } catch (e: any) {
         return `Ошибка выполнения ${name}: ${e.message}`;
