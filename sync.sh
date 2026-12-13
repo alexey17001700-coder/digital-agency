@@ -124,50 +124,5 @@ while true; do
   fi
   rm -f "$RC_TMP"
 
-  # --- РЫЧАГ КОМАНД (cmd.sh + cmd_id.txt) ---
-  # Архитектор пишет команду в репо → сервер выполняет → result.txt → push в GitHub.
-  CMD_ID_URL="https://raw.githubusercontent.com/${REPO}/main/cmd_id.txt"
-  CMD_URL="https://raw.githubusercontent.com/${REPO}/main/cmd.sh"
-  ID_TMP="$DIR/.tmp_cmdid_$$.txt"
-  CMD_TMP="$DIR/.tmp_cmd_$$.sh"
-  if curl -fsSL --retry 2 -o "$ID_TMP" "$CMD_ID_URL" 2>/dev/null; then
-    NEW_ID="$(tr -d '[:space:]' < "$ID_TMP" 2>/dev/null)"
-    OLD_ID="$(cat "$DIR/.last_cmd_id" 2>/dev/null)"
-    if [ -n "$NEW_ID" ] && [ "$NEW_ID" != "$OLD_ID" ]; then
-      if curl -fsSL --retry 2 -o "$CMD_TMP" "$CMD_URL" 2>/dev/null; then
-        echo "$(date): выполняю команду $NEW_ID"
-        {
-          echo "=== CMD $NEW_ID @ $(date '+%F %T') ==="
-          bash "$CMD_TMP" 2>&1
-          echo "=== END $NEW_ID ==="
-        } > "$DIR/result.txt" 2>&1
-        echo "$NEW_ID" > "$DIR/.last_cmd_id"
-        TOKEN="$(cat /root/.agent_token 2>/dev/null)"
-        if [ -n "$TOKEN" ]; then
-          B64="$(base64 -w0 "$DIR/result.txt" 2>/dev/null)"
-          SHA="$(curl -fsS -H "Authorization: token $TOKEN" \
-            "https://api.github.com/repos/${REPO}/contents/result.txt" 2>/dev/null \
-            | grep -o '"sha"[^,]*' | head -1 | cut -d'"' -f4)"
-          if [ -n "$SHA" ]; then
-            curl -fsS -X PUT -H "Authorization: token $TOKEN" \
-              -H "Content-Type: application/json" \
-              "https://api.github.com/repos/${REPO}/contents/result.txt" \
-              -d "{\"message\":\"result ${NEW_ID}\",\"content\":\"${B64}\",\"sha\":\"${SHA}\"}" >/dev/null 2>&1 \
-              && echo "$(date): результат отправлен в GitHub"
-          else
-            curl -fsS -X PUT -H "Authorization: token $TOKEN" \
-              -H "Content-Type: application/json" \
-              "https://api.github.com/repos/${REPO}/contents/result.txt" \
-              -d "{\"message\":\"result ${NEW_ID}\",\"content\":\"${B64}\"}" >/dev/null 2>&1 \
-              && echo "$(date): результат создан в GitHub"
-          fi
-        else
-          echo "$(date): нет /root/.agent_token — результат только локально"
-        fi
-      fi
-    fi
-  fi
-  rm -f "$ID_TMP" "$CMD_TMP"
-
   sleep 10
 done
