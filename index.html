@@ -1080,7 +1080,7 @@
             }
         } catch (e) {}
         function forceRefresh() {
-            if ('caches' in window) { caches.keys().then((names) => { for (let name of names) caches.delete(name); }); }
+            if ('caches' in window) { caches.keys().then((names) => { for (let name of names) { if (!name.startsWith('shtab-shell-')) caches.delete(name); } }); }
             window.location.href = window.location.pathname + '?v=' + Date.now();
         }
         let safePin = "", CORRECT_PIN = "8452"; 
