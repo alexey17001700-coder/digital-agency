@@ -1105,5 +1105,14 @@
         async function triggerBackup() { toggleMenu(); if (!confirm("💾 Сохранить эталон?")) return; try { alert("✅ " + await shtabBackup(true)); } catch (e) { alert("❌ " + e.message); } }
         async function triggerRollback() { toggleMenu(); if (!confirm("⚠️ Откатить Штаб?")) return; try { alert("✅ " + await shtabBackup(false)); appFrame.src = "app.html?v=" + Date.now(); } catch (e) { alert("❌ " + e.message); } }
     </script>
+    <script>
+        // === PWA: реальный офлайн-кеш оболочки (этап B) ===
+        // Сверка версии в app-скрипте идёт с cache:'no-store' и ?v= — её SW не трогает.
+        if ('serviceWorker' in navigator) {
+            window.addEventListener('load', () => {
+                navigator.serviceWorker.register('sw.js', { scope: './' }).catch(() => {});
+            });
+        }
+    </script>
 </body>
 </html>
