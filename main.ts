@@ -1993,7 +1993,8 @@ async function callZvenoAI(messages: any[], userKeys: any = {}, isBoss: boolean 
 
         const answer = msg.content || "Пустой ответ";
         zlog(`[ZVENO] ответила: ${activeModel}`);
-        return weatherCard ? weatherCard + "\n\n" + answer : answer;
+        const proof = toolsUsed.length ? `\n\n🔎 Проверено: ${toolsUsed.join(", ")}` : "";
+        return (weatherCard ? weatherCard + "\n\n" + answer : answer) + proof;
     }
 
     // ЛИМИТ ШАГОВ: модель 8 раз подряд дёрнула инструменты и не выдала текст.
