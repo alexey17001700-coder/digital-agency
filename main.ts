@@ -2014,7 +2014,8 @@ async function callZvenoAI(messages: any[], userKeys: any = {}, isBoss: boolean 
         const ftext = fdata?.choices?.[0]?.message?.content;
         if (fres.ok && ftext) {
             zlog(`[ZVENO] финальный ответ без инструментов: ${activeModel}`);
-            return weatherCard ? weatherCard + "\n\n" + ftext : ftext;
+            const proof = toolsUsed.length ? `\n\n🔎 Проверено: ${toolsUsed.join(", ")}` : "";
+            return (weatherCard ? weatherCard + "\n\n" + ftext : ftext) + proof;
         }
     } catch (e: any) { zlog(`[FINAL] ${e?.message || e}`); }
     return "⚠️ Слишком много шагов. Задача прервана.";
