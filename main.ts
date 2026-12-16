@@ -388,17 +388,29 @@ async function searchInternet(query: string) {
 
     const decodeBingUrl = (href: string): string => {
         try {
-            const u = new URL(href, "https://www.bing.com");
-            const uParam = u.searchParams.get("u");
+            // HTML-энтити: &amp; -> &, иначе параметр u не находится
+            let cleanHref = String(href || "").replace(/&amp;/g, "&").trim();
+            let uParam: string | null = null;
+            // Попытка 1: через URL
+            try {
+                const u = new URL(cleanHref, "https://www.bing.com");
+                uParam = u.searchParams.get("u");
+            } catch (_) {}
+            // Попытка 2: регуляркой, если URL не разобрал
+            if (!uParam) {
+                const m = cleanHref.match(/[?&]u=([^&]+)/);
+                if (m) uParam = decodeURIComponent(m[1]);
+            }
             if (uParam && uParam.startsWith("a1")) {
                 const b64 = uParam.slice(2);
                 const binStr = atob(b64);
                 const bytes = new Uint8Array(binStr.length);
                 for (let i = 0; i < binStr.length; i++) bytes[i] = binStr.charCodeAt(i);
-                return new TextDecoder("utf-8").decode(bytes);
+                const decoded = new TextDecoder("utf-8").decode(bytes);
+                if (/^https?:\/\//i.test(decoded)) return decoded;
             }
-            return href;
-        } catch (_) { return href; }
+            return cleanHref;
+        } catch (_) { return String(href || ""); }
     };
 
     // 1) Bing (основной)
