@@ -1923,6 +1923,9 @@ async function callZvenoAI(messages: any[], userKeys: any = {}, isBoss: boolean 
     let weatherCard = "";
     const toolsUsed: string[] = [];
 
+    const lastAssistant = [...messages].reverse().find((m: any) => m.role === "assistant");
+    zlog(`[HISTORY] messages=${messages.length} lastAssistantHasProof=${!!(lastAssistant && typeof lastAssistant.content === "string" && lastAssistant.content.includes("🔎 Проверено"))} lastAssistantLen=${lastAssistant ? String(lastAssistant.content).length : 0}`);
+
     for (let loop = 0; loop < MAX_AGENT_LOOPS; loop++) {
         const payload: any = {
             model: activeModel,
