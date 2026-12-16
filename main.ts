@@ -403,7 +403,9 @@ async function searchInternet(query: string) {
             }
             if (uParam && uParam.startsWith("a1")) {
                 const b64 = uParam.slice(2);
-                const binStr = atob(b64);
+                const normalized = b64.replace(/-/g, "+").replace(/_/g, "/").replace(/=+$/, "");
+                const padded = normalized + "=".repeat((4 - (normalized.length % 4)) % 4);
+                const binStr = atob(padded);
                 const bytes = new Uint8Array(binStr.length);
                 for (let i = 0; i < binStr.length; i++) bytes[i] = binStr.charCodeAt(i);
                 const decoded = new TextDecoder("utf-8").decode(bytes);
