@@ -1062,6 +1062,22 @@ const TOOLS = [
             }
         }
     },
+    {
+        type: "function",
+        function: {
+            name: "fetch_url",
+            description: "Открывает https-ссылку и возвращает статус, заголовки, размер, sha256 и тело (если текстовое, до 100000 символов). Для бинарных файлов тело не возвращается. Используй для проверки version.json, заголовков, доступности ссылок, чтения страниц. Только https. Приватные IP и localhost запрещены.",
+            parameters: {
+                type: "object",
+                properties: {
+                    url: { type: "string", description: "https-ссылка" },
+                    method: { type: "string", enum: ["GET", "HEAD"], description: "GET или HEAD (по умолчанию GET)" },
+                    max_bytes: { type: "number", description: "Максимум байт тела (по умолчанию 100000, максимум 2000000)" }
+                },
+                required: ["url"]
+            }
+        }
+    }
 ];
 
 // =========================================
