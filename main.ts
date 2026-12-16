@@ -1919,6 +1919,7 @@ async function callZvenoAI(messages: any[], userKeys: any = {}, isBoss: boolean 
     const activeTools: any[] = TOOLS;
     const currentMessages = JSON.parse(JSON.stringify(messages));
     let weatherCard = "";
+    const toolsUsed: string[] = [];
 
     for (let loop = 0; loop < MAX_AGENT_LOOPS; loop++) {
         const payload: any = {
