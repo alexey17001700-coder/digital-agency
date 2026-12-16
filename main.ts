@@ -1970,6 +1970,7 @@ async function callZvenoAI(messages: any[], userKeys: any = {}, isBoss: boolean 
                     continue;
                 }
                 zlog(`[TOOL] ${fnName}(${JSON.stringify(fnArgs).slice(0, 100)})`);
+                toolsUsed.push(fnName === "fetch_url" && fnArgs.url ? `fetch_url (${fnArgs.url})` : fnName === "search_web" && fnArgs.query ? `search_web ("${fnArgs.query}")` : fnName);
                 const result = await executeTool(fnName, fnArgs);
 
                 let toolResult = result;
