@@ -1703,6 +1703,97 @@ if (name === "create_github_repo") {
             }
         }
 
+        if (name === "inspect_apk") {
+            try {
+                const url = String(args.url || "").trim();
+                if (!url) return "Ошибка: не указан url.";
+                const u = new URL(url);
+                if (u.protocol !== "https:") return "Ошибка: только https.";
+                const host = u.hostname.toLowerCase();
+                if (host === "localhost" || host === "127.0.0.1" || host === "0.0.0.0" || host === "169.254.169.254") {
+                    return "Ошибка: локальные адреса запрещены.";
+                }
+                const tmpName = `/tmp/apk_inspect_${Date.now()}.apk`;
+                try {
+                    const res = await fetch(url, {
+                        signal: AbortSignal.timeout(180000),
+                        headers: { "User-Agent": "Shtab-inspect_apk/1.0" }
+                    });
+                    if (!res.ok) return `Ошибка: HTTP ${res.status} при скачивании APK.`;
+                    const buf = new Uint8Array(await res.arrayBuffer());
+                    await Deno.writeFile(tmpName, buf);
+                    const size = buf.byteLength;
+                    const hashBuf = await crypto.subtle.digest("SHA-256", buf);
+                    const sha256 = Array.from(new Uint8Array(hashBuf)).map(b => b.toString(16).padStart(2, "0")).join("");
+
+                    const candidates = [
+                        "/root/flutter/bin/cache/artifacts/engine/android-arm64/aapt2",
+                        "/root/flutter/bin/cache/artifacts/engine/android-arm64/aapt",
+                        "/opt/flutter/bin/cache/artifacts/engine/android-arm64/aapt2",
+                        "/root/Android/Sdk/build-tools/34.0.0/aapt",
+                        "/root/Android/Sdk/build-tools/33.0.0/aapt",
+                        "/opt/android-sdk/build-tools/34.0.0/aapt",
+                        "/opt/android-sdk/build-tools/33.0.0/aapt",
+                        "/usr/local/android-sdk/build-tools/34.0.0/aapt",
+                        "/usr/local/android-sdk/build-tools/33.0.0/aapt"
+                    ];
+                    let aaptPath = "";
+                    for (const p of candidates) {
+                        try { await Deno.stat(p); aaptPath = p; break; } catch (_e) {}
+                    }
+                    if (!aaptPath) {
+                        try { await Deno.remove(tmpName); } catch (_e) {}
+                        return JSON.stringify({
+                            size: size,
+                            sha256: sha256,
+                            package: null,
+                            version_name: null,
+                            version_code: null,
+                            method: "none",
+                            error: "aapt/aapt2 не найдены на сервере. Похоже, Android SDK не установлен."
+                        }, null, 2);
+                    }
+                    const cmd = new Deno.Command(aaptPath, {
+                        args: ["dump", "badging", tmpName],
+                        stdout: "piped",
+                        stderr: "piped"
+                    });
+                    const out = await cmd.output();
+                    try { await Deno.remove(tmpName); } catch (_e) {}
+                    if (out.code !== 0) {
+                        return JSON.stringify({
+                            size: size,
+                            sha256: sha256,
+                            error: "aapt завершился с ошибкой: " + new TextDecoder().decode(out.stderr).slice(0, 500)
+                        }, null, 2);
+                    }
+                    const text = new TextDecoder().decode(out.stdout);
+                    const m = text.match(/package: name='([^']+)' versionCode='([^']+)' versionName='([^']+)'/);
+                    if (!m) {
+                        return JSON.stringify({
+                            size: size,
+                            sha256: sha256,
+                            error: "aapt не нашёл versionName в APK. Возможно файл не APK или нестандартный.",
+                            raw_head: text.slice(0, 500)
+                        }, null, 2);
+                    }
+                    return JSON.stringify({
+                        size: size,
+                        sha256: sha256,
+                        package: m[1],
+                        version_code: m[2],
+                        version_name: m[3],
+                        method: aaptPath.includes("aapt2") ? "aapt2" : "aapt"
+                    }, null, 2);
+                } catch (e: any) {
+                    try { await Deno.remove(tmpName); } catch (_e) {}
+                    return `Ошибка inspect_apk: ${e?.message || e}`;
+                }
+            } catch (e: any) {
+                return `Ошибка inspect_apk: ${e?.message || e}`;
+            }
+        }
+
         return `Ошибка: неизвестный инструмент "${name}".`;
     } catch (e: any) {
         return `Ошибка выполнения ${name}: ${e.message}`;
