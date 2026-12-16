@@ -1529,6 +1529,91 @@ if (name === "create_github_repo") {
             }
         }
 
+        if (name === "fetch_url") {
+            try {
+                const rawUrl = String(args.url || "").trim();
+                if (!rawUrl) return "Ошибка: не указан url.";
+                const u = new URL(rawUrl);
+                if (u.protocol !== "https:") return "Ошибка: разрешён только https.";
+                const host = u.hostname.toLowerCase();
+                if (host === "localhost" || host === "127.0.0.1" || host === "0.0.0.0" || host === "169.254.169.254") {
+                    return "Ошибка: доступ к локальным и служебным адресам запрещён.";
+                }
+                const ipMatch = host.match(/^\d{1,3}(\.\d{1,3}){3}$/);
+                if (ipMatch) {
+                    const parts = host.split(".").map(Number);
+                    if (parts[0] === 10 || (parts[0] === 172 && parts[1] >= 16 && parts[1] <= 31) || (parts[0] === 192 && parts[1] === 168) || parts[0] === 127 || parts[0] === 169) {
+                        return "Ошибка: приватные IP запрещены.";
+                    }
+                }
+                const method = (args.method === "HEAD") ? "HEAD" : "GET";
+                const maxBytes = Math.min(Math.max(Number(args.max_bytes) || 100000, 1000), 2000000);
+                const res = await fetch(rawUrl, {
+                    method,
+                    redirect: "follow",
+                    signal: AbortSignal.timeout(15000),
+                    headers: { "User-Agent": "Shtab-fetch_url/1.0" }
+                });
+                try {
+                    const fu = new URL(res.url);
+                    const fhost = fu.hostname.toLowerCase();
+                    if (fhost === "localhost" || fhost === "127.0.0.1" || fhost === "0.0.0.0" || fhost === "169.254.169.254") {
+                        return "Ошибка: редирект на локальный/служебный адрес запрещён.";
+                    }
+                } catch (_) {}
+                const headersObj: Record<string, string> = {};
+                res.headers.forEach((v, k) => { headersObj[k] = v; });
+                let size = 0;
+                let sha256 = "";
+                let bodyText: string | null = null;
+                let truncated = false;
+                if (method === "GET" && res.body) {
+                    const reader = res.body.getReader();
+                    const chunks: Uint8Array[] = [];
+                    let total = 0;
+                    while (true) {
+                        const { done, value } = await reader.read();
+                        if (done) break;
+                        if (!value) continue;
+                        total += value.byteLength;
+                        if (total > maxBytes) {
+                            const take = value.slice(0, value.byteLength - (total - maxBytes));
+                            chunks.push(take);
+                            truncated = true;
+                            try { await reader.cancel(); } catch (_) {}
+                            break;
+                        }
+                        chunks.push(value);
+                    }
+                    const all = new Uint8Array(total > maxBytes ? maxBytes : total);
+                    let off = 0;
+                    for (const c of chunks) { all.set(c, off); off += c.byteLength; }
+                    size = all.byteLength;
+                    const hashBuf = await crypto.subtle.digest("SHA-256", all);
+                    sha256 = Array.from(new Uint8Array(hashBuf)).map(b => b.toString(16).padStart(2, "0")).join("");
+                    const ct = (headersObj["content-type"] || "").toLowerCase();
+                    const isText = ct.includes("json") || ct.includes("text") || ct.includes("xml") || ct.includes("html") || ct.includes("javascript");
+                    if (isText) {
+                        bodyText = new TextDecoder("utf-8", { fatal: false }).decode(all).slice(0, 100000);
+                    }
+                } else {
+                    const lenHeader = headersObj["content-length"];
+                    if (lenHeader) size = Number(lenHeader) || 0;
+                }
+                return JSON.stringify({
+                    status: res.status,
+                    final_url: res.url,
+                    headers: headersObj,
+                    size,
+                    sha256,
+                    truncated,
+                    body: bodyText
+                }, null, 2);
+            } catch (e: any) {
+                return `Ошибка fetch_url: ${e?.message || e}`;
+            }
+        }
+
         return `Ошибка: неизвестный инструмент "${name}".`;
     } catch (e: any) {
         return `Ошибка выполнения ${name}: ${e.message}`;
