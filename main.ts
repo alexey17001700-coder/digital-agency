@@ -436,6 +436,7 @@ async function searchInternet(query: string) {
                 let snippet = "";
                 const snipM = block.match(/<p[^>]*>([\s\S]*?)<\/p>/i);
                 if (snipM) snippet = strip(snipM[1]).slice(0, 300);
+                if (/bing\.com\/ck\/a/i.test(url)) continue;
                 results.push({ title, url, snippet });
             }
             if (results.length > 0) {
