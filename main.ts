@@ -864,7 +864,7 @@ const TOOLS = [
         type: "function",
         function: {
             name: "search_web",
-            description: "Ищет информацию в интернете (Википедия, DuckDuckGo).",
+            description: "Ищет информацию в интернете (DuckDuckGo HTML, Википедия). Возвращает список результатов: заголовок, ссылка, сниппет. Для чтения найденной страницы используй fetch_url.",
             parameters: { type: "object", properties: { query: { type: "string" } }, required: ["query"] }
         }
     },
