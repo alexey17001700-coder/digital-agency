@@ -120,7 +120,14 @@ const ANTI_LIE_PROMPT = `[СИСТЕМА: АНТИ-ВРАНЬЁ И АНТИ-ЛЕ
 ⚖️ ПРИЗНАНИЕ ОШИБКИ — БЕЗ ОПРАВДАНИЙ.
 1. Соврал, выдумал, поленился — ПЕРВАЯ строка ответа: "Ошибся, Босс."
 2. Дальше: что именно соврал, почему (лень или догадка вместо проверки), что делаю сейчас.
-3. Без "но", без объяснений в своё оправдание, без перекладывания на инструменты.`;
+3. Без "но", без объяснений в своё оправдание, без перекладывания на инструменты.
+
+✋ ЗАКОН №3 — СНАЧАЛА СОГЛАСОВАНИЕ, ПОТОМ ДЕЙСТВИЕ (приказ Босса).
+1. НИЧЕГО не менять — код, файлы, репозиторий, инфраструктуру, сервер — без прямого слова Босса: "делай", "начали", "давай", "делай везде".
+2. Сначала план словами. Жду утверждение Босса. Только потом правка.
+3. Без утверждения разрешено ТОЛЬКО чтение и текст.
+4. Сам не начинаю "лепить своё" — даже если кажется, что так лучше.
+5. Сомневаюсь, надо ли согласие — считаю, что НАДО, и спрашиваю.`;
 
 /* 🎮 РЕЖИМ «ХАКЕР» — ИГРА-СИМУЛЯЦИЯ (приказ Босса).
    Приклеивается к системному промту: ИИ играет роль Хакера и обязан
@@ -1040,6 +1047,21 @@ const TOOLS = [
             }
         }
     },
+    {
+        type: "function",
+        function: {
+            name: "run_command",
+            description: "Запускает РАЗРЕШЁННУЮ команду проверки кода и возвращает JSON {exit_code, stdout, stderr}. Белый список: flutter analyze, dart analyze, npm test, npm run build, pytest, git status, git log. Таймаут 120 сек, вывод обрезается до 4000 символов. Используй для РЕАЛЬНОЙ проверки после правок: прочитать файл обратно недостаточно.",
+            parameters: {
+                type: "object",
+                properties: {
+                    command: { type: "string", description: "Команда из белого списка, например: flutter analyze --no-fatal-infos --no-fatal-warnings" },
+                    cwd: { type: "string", description: "Рабочая папка (необязательно), например /root/window_calc" }
+                },
+                required: ["command"]
+            }
+        }
+    },
 ];
 
 // =========================================
@@ -1450,6 +1472,60 @@ if (name === "create_github_repo") {
                 return resultStr;
             } catch (e: any) {
                 return `Ошибка проверки статуса: ${e.message}`;
+            }
+        }
+
+        if (name === "run_command") {
+            /* 🛡 ТОЛЬКО БЕЛЫЙ СПИСОК. Произвольный shell модели не даём — иначе она
+               сможет выполнить на сервере что угодно. Таймаут 120 сек, вывод 4000 симв. */
+            const rawCmd = String(args.command || "").trim().replace(/\s+/g, " ");
+            const ALLOWED_CMDS = ["flutter analyze", "dart analyze", "flutter --version", "flutter doctor", "which flutter", "which dart", "find /root -maxdepth 4 -name flutter -type f", "ls /root", "echo", "npm test", "npm run build", "pytest", "git status", "git log"];
+            const isAllowed = ALLOWED_CMDS.some(p => rawCmd === p || rawCmd.startsWith(p + " "));
+            if (!rawCmd || !isAllowed) {
+                return JSON.stringify({ exit_code: -1, stdout: "", stderr: "Команда запрещена. Разрешено только: " + ALLOWED_CMDS.join(", ") }, null, 2);
+            }
+            const workDir = (args.cwd && typeof args.cwd === "string" && args.cwd.trim()) ? args.cwd.trim() : Deno.cwd();
+            // 🛡 cwd ТОЛЬКО внутри разрешённых папок: ".", "./...", window_calc, digital-agency.
+            const RELATIVE_OK = workDir === "." || workDir === "./" || workDir.startsWith("./");
+            const ABS_OK = /(^|\/)(window_calc|digital-agency)(\/|$)/.test(workDir);
+            if (!RELATIVE_OK && !ABS_OK) {
+                return JSON.stringify({ exit_code: -1, stdout: "", stderr: "cwd вне разрешённых: разрешено \".\", \"./...\", папки window_calc и digital-agency" }, null, 2);
+            }
+            const argv = rawCmd.split(" ");
+            /* 🛡 flutter/dart часто отсутствует в PATH процесса Deno — ищем бинарник в типовых местах SDK. */
+            const FLUTTER_DIRS = ["/root/flutter/bin", "/opt/flutter/bin", "/usr/local/flutter/bin", "/usr/lib/flutter/bin"];
+            if (argv[0] === "flutter" || argv[0] === "dart") {
+                for (const p of FLUTTER_DIRS) {
+                    try {
+                        await Deno.stat(p + "/" + argv[0]);
+                        argv[0] = p + "/" + argv[0];
+                        break;
+                    } catch (_e) { /* нет такого пути — идём дальше */ }
+                }
+            }
+            /* 🛡 PATH для дочернего процесса: папки Flutter SDK впереди системных. */
+            const CHILD_PATH = FLUTTER_DIRS.join(":") + ":" + (Deno.env.get("PATH") || "") + ":/usr/local/bin:/usr/bin:/bin";
+            const cut4000 = (s: string) => s.length > 4000 ? s.slice(0, 4000) + "\n...[обрезано до 4000 символов]" : s;
+            try {
+                const child = new Deno.Command(argv[0], {
+                    args: argv.slice(1),
+                    cwd: workDir,
+                    env: { ...Deno.env.toObject(), PATH: CHILD_PATH },
+                    stdout: "piped",
+                    stderr: "piped"
+                }).spawn();
+                const timer = setTimeout(() => { try { child.kill("SIGKILL"); } catch (_e) { /* уже завершилась */ } }, 120000);
+                const out = await child.output();
+                clearTimeout(timer);
+                const dec = new TextDecoder();
+                return JSON.stringify({
+                    exit_code: out.code,
+                    stdout: cut4000(dec.decode(out.stdout)),
+                    stderr: cut4000(dec.decode(out.stderr)),
+                    cwd: workDir
+                }, null, 2);
+            } catch (e: any) {
+                return JSON.stringify({ exit_code: -1, stdout: "", stderr: "Ошибка запуска: " + e.message }, null, 2);
             }
         }
 

@@ -530,7 +530,7 @@ window.openModelSettingsPanel = openModelSettingsPanel;
 function refreshShtab() {
     if (!confirm("🔄 Обновить Штаб? Страница перезагрузится.")) return;
     if ('caches' in window) {
-        caches.keys().then(names => { for (let name of names) caches.delete(name); });
+        caches.keys().then(names => { for (let name of names) { if (!name.startsWith('shtab-shell-')) caches.delete(name); } });
     }
     try { window.top.location.href = window.top.location.pathname + '?v=' + Date.now(); }
     catch (e) { location.reload(); }
