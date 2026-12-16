@@ -382,6 +382,8 @@ async function searchInternet(query: string) {
         .replace(/&#39;/g, "'")
         .replace(/&lt;/g, "<")
         .replace(/&gt;/g, ">")
+        .replace(/&#x([0-9a-fA-F]+);/g, (_m, hex) => { try { return String.fromCodePoint(parseInt(hex, 16)); } catch { return ""; } })
+        .replace(/&#(\d+);/g, (_m, dec) => { try { return String.fromCodePoint(parseInt(dec, 10)); } catch { return ""; } })
         .replace(/&nbsp;/g, " ")
         .replace(/\s+/g, " ")
         .trim();
