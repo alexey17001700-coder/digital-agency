@@ -372,22 +372,53 @@ async function updateFileInRepo(path: string, content: string, repoName: string 
 
 async function searchInternet(query: string) {
     const parts: string[] = [];
-    try {
-        const ddgUrl = `https://api.duckduckgo.com/?q=${encodeURIComponent(query)}&format=json&no_html=1&skip_disambig=1`;
-        const ddgRes = await fetch(ddgUrl, { signal: AbortSignal.timeout(SEARCH_TIMEOUT) });
-        const ddgData = await ddgRes.json();
-        if (ddgData.AbstractText) parts.push(`**${ddgData.Heading || query}**: ${ddgData.AbstractText}`);
-        if (Array.isArray(ddgData.RelatedTopics)) {
-            const flat: any[] = [];
-            const walk = (arr: any[]) => arr.forEach((t: any) => {
-                if (Array.isArray(t.Topics)) walk(t.Topics);
-                else if (t.Text) flat.push(t);
-            });
-            walk(ddgData.RelatedTopics);
-            flat.slice(0, 5).forEach((t: any) => parts.push(`- ${t.Text}${t.FirstURL ? ` (${t.FirstURL})` : ""}`));
-        }
-    } catch (e) {}
+    const ua = "Mozilla/5.0 (X11; Linux x86_64) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/120.0 Safari/537.36";
 
+    // 1) DuckDuckGo HTML
+    try {
+        const ddgUrl = `https://html.duckduckgo.com/html/?q=${encodeURIComponent(query)}&kl=ru-ru`;
+        const res = await fetch(ddgUrl, {
+            signal: AbortSignal.timeout(15000),
+            headers: { "User-Agent": ua, "Accept-Language": "ru,en;q=0.8" }
+        });
+        if (res.ok) {
+            const html = await res.text();
+            const results: { title: string, url: string, snippet: string }[] = [];
+            const linkRe = /<a[^>]*class="[^"]*result__a[^"]*"[^>]*href="([^"]+)"[^>]*>([\s\S]*?)<\/a>/gi;
+            const snipRe = /<a[^>]*class="[^"]*result__snippet[^"]*"[^>]*>([\s\S]*?)<\/a>/gi;
+            const strip = (s: string) => s.replace(/<[^>]+>/g, "").replace(/&amp;/g, "&").replace(/&quot;/g, '"').replace(/&#x27;/g, "'").replace(/&lt;/g, "<").replace(/&gt;/g, ">").replace(/\s+/g, " ").trim();
+            const links: { title: string, url: string }[] = [];
+            let m: RegExpExecArray | null;
+            while ((m = linkRe.exec(html)) !== null) {
+                let url = m[1];
+                try {
+                    if (url.includes("uddg=")) {
+                        const u = new URL("https:" + url);
+                        const real = u.searchParams.get("uddg");
+                        if (real) url = real;
+                    }
+                } catch (_) {}
+                links.push({ title: strip(m[2]), url });
+                if (links.length >= 8) break;
+            }
+            const snips: string[] = [];
+            while ((m = snipRe.exec(html)) !== null) {
+                snips.push(strip(m[1]));
+                if (snips.length >= 8) break;
+            }
+            for (let i = 0; i < links.length; i++) {
+                results.push({ title: links[i].title, url: links[i].url, snippet: snips[i] || "" });
+            }
+            if (results.length > 0) {
+                parts.push(`Результаты поиска по запросу "${query}":`);
+                results.forEach((r, i) => {
+                    parts.push(`${i + 1}. ${r.title}\n   ${r.url}\n   ${r.snippet}`);
+                });
+            }
+        }
+    } catch (_e) {}
+
+    // 2) Fallback: Википедия
     if (parts.length === 0) {
         try {
             const wikiUrl = `https://ru.wikipedia.org/w/api.php?action=query&list=search&srsearch=${encodeURIComponent(query)}&format=json&utf8=1&srlimit=3`;
@@ -400,10 +431,30 @@ async function searchInternet(query: string) {
                     parts.push(`- **${item.title}**: ${cleanSnippet}`);
                 });
             }
-        } catch (e) {}
+        } catch (_e) {}
     }
+
+    // 3) Fallback: старый DuckDuckGo Instant Answer
+    if (parts.length === 0) {
+        try {
+            const ddgUrl = `https://api.duckduckgo.com/?q=${encodeURIComponent(query)}&format=json&no_html=1&skip_disambig=1`;
+            const ddgRes = await fetch(ddgUrl, { signal: AbortSignal.timeout(SEARCH_TIMEOUT) });
+            const ddgData = await ddgRes.json();
+            if (ddgData.AbstractText) parts.push(`**${ddgData.Heading || query}**: ${ddgData.AbstractText}`);
+            if (Array.isArray(ddgData.RelatedTopics)) {
+                const flat: any[] = [];
+                const walk = (arr: any[]) => arr.forEach((t: any) => {
+                    if (Array.isArray(t.Topics)) walk(t.Topics);
+                    else if (t.Text) flat.push(t);
+                });
+                walk(ddgData.RelatedTopics);
+                flat.slice(0, 5).forEach((t: any) => parts.push(`- ${t.Text}${t.FirstURL ? ` (${t.FirstURL})` : ""}`));
+            }
+        } catch (_e) {}
+    }
+
     return parts.join("\n").trim() || "По вашему запросу ничего не найдено.";
-    }
+}
 function weatherEmoji(desc: string): string {
     /* БЫЛ БАГ: проверки шли латинской абракадаброй ("rpoza", "cher", "yasno"),
        а wttr.in с lang_ru отдаёт описание ПО-РУССКИ («Дождь», «Снег», «Ясно»).
