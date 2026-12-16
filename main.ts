@@ -374,40 +374,55 @@ async function searchInternet(query: string) {
     const parts: string[] = [];
     const ua = "Mozilla/5.0 (X11; Linux x86_64) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/120.0 Safari/537.36";
 
-    // 1) DuckDuckGo HTML
+    const strip = (s: string) => s
+        .replace(/<[^>]+>/g, "")
+        .replace(/&amp;/g, "&")
+        .replace(/&quot;/g, '"')
+        .replace(/&#x27;/g, "'")
+        .replace(/&#39;/g, "'")
+        .replace(/&lt;/g, "<")
+        .replace(/&gt;/g, ">")
+        .replace(/&nbsp;/g, " ")
+        .replace(/\s+/g, " ")
+        .trim();
+
+    const decodeBingUrl = (href: string): string => {
+        try {
+            const u = new URL(href, "https://www.bing.com");
+            const uParam = u.searchParams.get("u");
+            if (uParam && uParam.startsWith("a1")) {
+                const b64 = uParam.slice(2);
+                const binStr = atob(b64);
+                const bytes = new Uint8Array(binStr.length);
+                for (let i = 0; i < binStr.length; i++) bytes[i] = binStr.charCodeAt(i);
+                return new TextDecoder("utf-8").decode(bytes);
+            }
+            return href;
+        } catch (_) { return href; }
+    };
+
+    // 1) Bing (основной)
     try {
-        const ddgUrl = `https://html.duckduckgo.com/html/?q=${encodeURIComponent(query)}&kl=ru-ru`;
-        const res = await fetch(ddgUrl, {
+        const bingUrl = `https://www.bing.com/search?q=${encodeURIComponent(query)}&setlang=ru`;
+        const res = await fetch(bingUrl, {
             signal: AbortSignal.timeout(15000),
             headers: { "User-Agent": ua, "Accept-Language": "ru,en;q=0.8" }
         });
         if (res.ok) {
             const html = await res.text();
             const results: { title: string, url: string, snippet: string }[] = [];
-            const linkRe = /<a[^>]*class="[^"]*result__a[^"]*"[^>]*href="([^"]+)"[^>]*>([\s\S]*?)<\/a>/gi;
-            const snipRe = /<a[^>]*class="[^"]*result__snippet[^"]*"[^>]*>([\s\S]*?)<\/a>/gi;
-            const strip = (s: string) => s.replace(/<[^>]+>/g, "").replace(/&amp;/g, "&").replace(/&quot;/g, '"').replace(/&#x27;/g, "'").replace(/&lt;/g, "<").replace(/&gt;/g, ">").replace(/\s+/g, " ").trim();
-            const links: { title: string, url: string }[] = [];
-            let m: RegExpExecArray | null;
-            while ((m = linkRe.exec(html)) !== null) {
-                let url = m[1];
-                try {
-                    if (url.includes("uddg=")) {
-                        const u = new URL("https:" + url);
-                        const real = u.searchParams.get("uddg");
-                        if (real) url = real;
-                    }
-                } catch (_) {}
-                links.push({ title: strip(m[2]), url });
-                if (links.length >= 8) break;
-            }
-            const snips: string[] = [];
-            while ((m = snipRe.exec(html)) !== null) {
-                snips.push(strip(m[1]));
-                if (snips.length >= 8) break;
-            }
-            for (let i = 0; i < links.length; i++) {
-                results.push({ title: links[i].title, url: links[i].url, snippet: snips[i] || "" });
+            const chunks = html.split(/<li[^>]*class="[^"]*\bb_algo\b/);
+            for (let i = 1; i < chunks.length && results.length < 8; i++) {
+                const block = chunks[i].slice(0, 5000);
+                const titleM = block.match(/<h2[^>]*>\s*<a[^>]*href="([^"]+)"[^>]*>([\s\S]*?)<\/a>/i);
+                if (!titleM) continue;
+                const title = strip(titleM[2]);
+                const url = decodeBingUrl(titleM[1]);
+                if (!title || !url || !/^https?:\/\//i.test(url)) continue;
+                let snippet = "";
+                const snipM = block.match(/<p[^>]*>([\s\S]*?)<\/p>/i);
+                if (snipM) snippet = strip(snipM[1]).slice(0, 300);
+                results.push({ title, url, snippet });
             }
             if (results.length > 0) {
                 parts.push(`Результаты поиска по запросу "${query}":`);
@@ -418,38 +433,30 @@ async function searchInternet(query: string) {
         }
     } catch (_e) {}
 
-    // 2) Fallback: Википедия
+    // 2) Fallback: Википедия (со ссылками через pageid)
     if (parts.length === 0) {
         try {
-            const wikiUrl = `https://ru.wikipedia.org/w/api.php?action=query&list=search&srsearch=${encodeURIComponent(query)}&format=json&utf8=1&srlimit=3`;
+            const wikiUrl = `https://ru.wikipedia.org/w/api.php?action=query&list=search&srsearch=${encodeURIComponent(query)}&format=json&utf8=1&srlimit=5`;
             const wikiRes = await fetch(wikiUrl, { signal: AbortSignal.timeout(SEARCH_TIMEOUT) });
             const wikiData = await wikiRes.json();
             if (wikiData.query?.search?.length) {
                 parts.push(`Результаты поиска в Википедии по запросу "${query}":`);
                 wikiData.query.search.forEach((item: any) => {
                     const cleanSnippet = item.snippet.replace(/<[^>]+>/g, "");
-                    parts.push(`- **${item.title}**: ${cleanSnippet}`);
+                    const link = `https://ru.wikipedia.org/?curid=${item.pageid}`;
+                    parts.push(`- **${item.title}** (${link})\n  ${cleanSnippet}`);
                 });
             }
         } catch (_e) {}
     }
 
-    // 3) Fallback: старый DuckDuckGo Instant Answer
+    // 3) Последний fallback: DDG Instant Answer
     if (parts.length === 0) {
         try {
             const ddgUrl = `https://api.duckduckgo.com/?q=${encodeURIComponent(query)}&format=json&no_html=1&skip_disambig=1`;
             const ddgRes = await fetch(ddgUrl, { signal: AbortSignal.timeout(SEARCH_TIMEOUT) });
             const ddgData = await ddgRes.json();
             if (ddgData.AbstractText) parts.push(`**${ddgData.Heading || query}**: ${ddgData.AbstractText}`);
-            if (Array.isArray(ddgData.RelatedTopics)) {
-                const flat: any[] = [];
-                const walk = (arr: any[]) => arr.forEach((t: any) => {
-                    if (Array.isArray(t.Topics)) walk(t.Topics);
-                    else if (t.Text) flat.push(t);
-                });
-                walk(ddgData.RelatedTopics);
-                flat.slice(0, 5).forEach((t: any) => parts.push(`- ${t.Text}${t.FirstURL ? ` (${t.FirstURL})` : ""}`));
-            }
         } catch (_e) {}
     }
 
