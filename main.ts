@@ -1150,6 +1150,20 @@ const TOOLS = [
                 required: ["url"]
             }
         }
+    },
+    {
+        type: "function",
+        function: {
+            name: "inspect_apk",
+            description: "Скачивает APK по https-ссылке во временный файл на сервере, запускает aapt dump badging, возвращает versionName, versionCode, package, размер и sha256. Используй для проверки, какая версия реально внутри APK на сервере (например latest.apk). Только https. Если aapt отсутствует — вернёт явную ошибку.",
+            parameters: {
+                type: "object",
+                properties: {
+                    url: { type: "string", description: "https-ссылка на APK" }
+                },
+                required: ["url"]
+            }
+        }
     }
 ];
 
