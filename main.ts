@@ -1724,6 +1724,16 @@ if (name === "create_github_repo") {
                         return "Ошибка: приватные IP запрещены.";
                     }
                 }
+                const blockedEntry = isHostBlocked(host);
+                if (blockedEntry) {
+                    return JSON.stringify({
+                        error: "host_in_blocklist",
+                        host,
+                        reason: blockedEntry.reason,
+                        until: new Date(blockedEntry.until).toISOString(),
+                        hint: "Домен в чёрном списке после капчи/блокировки. Не трать шаги, используй другой источник."
+                    }, null, 2);
+                }
                 const method = (args.method === "HEAD") ? "HEAD" : "GET";
                 const maxBytes = Math.min(Math.max(Number(args.max_bytes) || 100000, 1000), 2000000);
                 const res = await fetch(rawUrl, {
