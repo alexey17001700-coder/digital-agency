@@ -1788,6 +1788,15 @@ if (name === "create_github_repo") {
                     const lenHeader = headersObj["content-length"];
                     if (lenHeader) size = Number(lenHeader) || 0;
                 }
+                const blockInfo = detectBlock(res.status, bodyText, headersObj);
+                if (blockInfo) {
+                    addHostBlock(host, blockInfo.reason, blockInfo.ttlMs);
+                    try {
+                        const fu2 = new URL(res.url);
+                        const fh = fu2.hostname.toLowerCase();
+                        if (fh !== host) addHostBlock(fh, blockInfo.reason, blockInfo.ttlMs);
+                    } catch (_) {}
+                }
                 return JSON.stringify({
                     status: res.status,
                     final_url: res.url,
@@ -1795,7 +1804,8 @@ if (name === "create_github_repo") {
                     size,
                     sha256,
                     truncated,
-                    body: bodyText
+                    body: bodyText,
+                    ...(blockInfo ? { blocked: true, block_reason: blockInfo.reason, note: "Домен добавлен в чёрный список, повторно не запрашивать." } : {})
                 }, null, 2);
             } catch (e: any) {
                 return `Ошибка fetch_url: ${e?.message || e}`;
