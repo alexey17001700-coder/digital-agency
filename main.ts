@@ -2131,7 +2131,7 @@ async function callZvenoAI(messages: any[], userKeys: any = {}, isBoss: boolean 
             signal: AbortSignal.timeout(FETCH_TIMEOUT)
         });
         const fdata = await fres.json();
-        const ftext = fdata?.choices?.[0]?.message?.content;
+        const ftext = (fdata?.choices?.[0]?.message?.content || "").replace(/\n*🔎 Проверено:.*$/gm, "").trimEnd();
         if (fres.ok && ftext) {
             zlog(`[ZVENO] финальный ответ без инструментов: ${activeModel}`);
             zlog(`[PROOF-DIAG] hasProofInFtext=${String(ftext || "").includes("🔎 Проверено")}`);
