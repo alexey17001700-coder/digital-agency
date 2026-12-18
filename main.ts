@@ -1246,6 +1246,20 @@ const TOOLS = [
             description: "Показывает чёрный список доменов, куда fetch_url больше не ходит (капча/блокировка). Возвращает host, причину, дату добавления и дату окончания блокировки.",
             parameters: { type: "object", properties: {} }
         }
+    },
+    {
+        type: "function",
+        function: {
+            name: "unblock_host",
+            description: "Снимает домен (и поддомены) с чёрного списка fetch_url. Используй, если домен попал туда по ошибке.",
+            parameters: {
+                type: "object",
+                properties: {
+                    host: { type: "string", description: "Домен, например vzsar.ru или www.vzsar.ru" }
+                },
+                required: ["host"]
+            }
+        }
     }
 ];
 
