@@ -2134,7 +2134,7 @@ async function callZvenoAI(messages: any[], userKeys: any = {}, isBoss: boolean 
         const ftext = fdata?.choices?.[0]?.message?.content;
         if (fres.ok && ftext) {
             zlog(`[ZVENO] финальный ответ без инструментов: ${activeModel}`);
-            zlog(`[PROOF-DIAG] hasProofInAnswer=${(typeof answer !== "undefined" ? answer : (typeof ftext !== "undefined" ? ftext : "")).includes("🔎 Проверено")}`);
+            zlog(`[PROOF-DIAG] hasProofInFtext=${String(ftext || "").includes("🔎 Проверено")}`);
             const proofCounts: Record<string, number> = {}; for (const t of toolsUsed) proofCounts[t] = (proofCounts[t] || 0) + 1; const proof = toolsUsed.length ? `\n\n🔎 Проверено: ${Object.entries(proofCounts).map(([n, c]) => `${n} ×${c}`).join(", ")}` : "";
             return (weatherCard ? weatherCard + "\n\n" + ftext : ftext) + proof;
         }
