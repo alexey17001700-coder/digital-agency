@@ -289,8 +289,7 @@ function detectBlock(status: number, bodyText: string | null, _headers: Record<s
     const strongMarkers = [
         "select all squares", "unfortunately, bots", "verify you are human",
         "just a moment", "checking your browser", "challenge-form",
-        "anomaly-modal", "are you a robot", "please complete the following challenge",
-        "ddos-guard", "cf-chl"
+        "anomaly-modal", "are you a robot", "please complete the following challenge"
     ];
     for (const m of strongMarkers) {
         if (body.includes(m)) return { reason: `captcha/challenge: ${m} (status ${status})`, ttlMs: BLOCK_TTL_CAPTCHA };
