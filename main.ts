@@ -1239,6 +1239,14 @@ const TOOLS = [
                 required: ["url"]
             }
         }
+    },
+    {
+        type: "function",
+        function: {
+            name: "get_blocklist",
+            description: "Показывает чёрный список доменов, куда fetch_url больше не ходит (капча/блокировка). Возвращает host, причину, дату добавления и дату окончания блокировки.",
+            parameters: { type: "object", properties: {} }
+        }
     }
 ];
 
