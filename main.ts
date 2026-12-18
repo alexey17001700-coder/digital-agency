@@ -1925,6 +1925,22 @@ if (name === "create_github_repo") {
             }
         }
 
+        if (name === "unblock_host") {
+            try {
+                const h = String(args.host || "").trim().toLowerCase();
+                if (!h) return "Ошибка: не указан host.";
+                const bl = getBlocklist();
+                let removed = 0;
+                for (const k of Object.keys(bl)) {
+                    if (k === h || k.endsWith("." + h)) { delete bl[k]; removed++; }
+                }
+                if (removed > 0) saveBlocklist(bl);
+                return JSON.stringify({ host: h, removed }, null, 2);
+            } catch (e: any) {
+                return `Ошибка unblock_host: ${e?.message || e}`;
+            }
+        }
+
         return `Ошибка: неизвестный инструмент "${name}".`;
     } catch (e: any) {
         return `Ошибка выполнения ${name}: ${e.message}`;
