@@ -232,6 +232,77 @@ function zlog(msg: string) {
     } catch (_e) { /* нет прав на запись — молча пропускаем */ }
 }
 
+const BLOCKLIST_PATH = Deno.env.get("SHATAB_BLOCKLIST") || "/root/shtab_blocklist.json";
+const BLOCK_TTL_CAPTCHA = 7 * 24 * 60 * 60 * 1000;
+const BLOCK_TTL_RATE = 60 * 60 * 1000;
+type BlockEntry = { reason: string; added: string; until: number };
+let blocklistCache: Record<string, BlockEntry> | null = null;
+
+function loadBlocklist(): Record<string, BlockEntry> {
+    try {
+        const txt = Deno.readTextFileSync(BLOCKLIST_PATH);
+        const data = JSON.parse(txt);
+        if (data && typeof data === "object") return data;
+    } catch (_e) {}
+    return {};
+}
+function saveBlocklist(bl: Record<string, BlockEntry>) {
+    try {
+        const now = Date.now();
+        const clean: Record<string, BlockEntry> = {};
+        const entries = Object.entries(bl).filter(([_h, e]) => e && e.until > now).slice(-500);
+        for (const [h, e] of entries) clean[h] = e;
+        Deno.writeTextFileSync(BLOCKLIST_PATH, JSON.stringify(clean, null, 2));
+        blocklistCache = clean;
+    } catch (e: any) { zlog(`[BLOCKLIST] save error: ${e?.message || e}`); }
+}
+function getBlocklist(): Record<string, BlockEntry> {
+    if (!blocklistCache) blocklistCache = loadBlocklist();
+    const now = Date.now();
+    let changed = false;
+    for (const h of Object.keys(blocklistCache)) {
+        if (blocklistCache[h].until <= now) { delete blocklistCache[h]; changed = true; }
+    }
+    if (changed) saveBlocklist(blocklistCache);
+    return blocklistCache;
+}
+function isHostBlocked(host: string): BlockEntry | null {
+    const bl = getBlocklist();
+    const h = host.toLowerCase();
+    if (bl[h]) return bl[h];
+    const parts = h.split(".");
+    for (let i = 1; i < parts.length - 1; i++) {
+        const parent = parts.slice(i).join(".");
+        if (bl[parent]) return bl[parent];
+    }
+    return null;
+}
+function addHostBlock(host: string, reason: string, ttlMs: number = BLOCK_TTL_CAPTCHA) {
+    const bl = getBlocklist();
+    const h = host.toLowerCase();
+    bl[h] = { reason, added: new Date().toISOString(), until: Date.now() + ttlMs };
+    saveBlocklist(bl);
+    zlog(`[BLOCKLIST] added ${h}: ${reason}`);
+}
+function detectBlock(status: number, bodyText: string | null, _headers: Record<string, string>): { reason: string, ttlMs: number } | null {
+    const body = (bodyText || "").toLowerCase();
+    const strongMarkers = [
+        "select all squares", "unfortunately, bots", "verify you are human",
+        "just a moment", "checking your browser", "challenge-form",
+        "anomaly-modal", "are you a robot", "please complete the following challenge",
+        "ddos-guard", "cf-chl"
+    ];
+    for (const m of strongMarkers) {
+        if (body.includes(m)) return { reason: `captcha/challenge: ${m} (status ${status})`, ttlMs: BLOCK_TTL_CAPTCHA };
+    }
+    if (status === 202) return { reason: "http 202 challenge", ttlMs: BLOCK_TTL_CAPTCHA };
+    if (status === 429) return { reason: "http 429 rate limit", ttlMs: BLOCK_TTL_RATE };
+    if (status === 403 && (body.includes("access denied") || body.includes("blocked") || body.includes("cloudflare"))) {
+        return { reason: "http 403 blocked", ttlMs: BLOCK_TTL_CAPTCHA };
+    }
+    return null;
+}
+
 const corsHeaders = {
     "Access-Control-Allow-Origin": "*",
     "Access-Control-Allow-Methods": "GET, POST, PUT, PATCH, DELETE, OPTIONS",
