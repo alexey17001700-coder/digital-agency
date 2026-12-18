@@ -2112,7 +2112,7 @@ async function callZvenoAI(messages: any[], userKeys: any = {}, isBoss: boolean 
 
         const answer = msg.content || "Пустой ответ";
         zlog(`[ZVENO] ответила: ${activeModel}`);
-        const proof = toolsUsed.length ? `\n\n🔎 Проверено: ${toolsUsed.join(", ")}` : "";
+        const proofCounts: Record<string, number> = {}; for (const t of toolsUsed) proofCounts[t] = (proofCounts[t] || 0) + 1; const proof = toolsUsed.length ? `\n\n🔎 Проверено: ${Object.entries(proofCounts).map(([n, c]) => `${n} ×${c}`).join(", ")}` : "";
         return (weatherCard ? weatherCard + "\n\n" + answer : answer) + proof;
     }
 
@@ -2133,7 +2133,7 @@ async function callZvenoAI(messages: any[], userKeys: any = {}, isBoss: boolean 
         const ftext = fdata?.choices?.[0]?.message?.content;
         if (fres.ok && ftext) {
             zlog(`[ZVENO] финальный ответ без инструментов: ${activeModel}`);
-            const proof = toolsUsed.length ? `\n\n🔎 Проверено: ${toolsUsed.join(", ")}` : "";
+            const proofCounts: Record<string, number> = {}; for (const t of toolsUsed) proofCounts[t] = (proofCounts[t] || 0) + 1; const proof = toolsUsed.length ? `\n\n🔎 Проверено: ${Object.entries(proofCounts).map(([n, c]) => `${n} ×${c}`).join(", ")}` : "";
             return (weatherCard ? weatherCard + "\n\n" + ftext : ftext) + proof;
         }
     } catch (e: any) { zlog(`[FINAL] ${e?.message || e}`); }
