@@ -1903,6 +1903,21 @@ if (name === "create_github_repo") {
             }
         }
 
+        if (name === "get_blocklist") {
+            try {
+                const bl = getBlocklist();
+                const entries = Object.entries(bl).map(([h, e]) => ({
+                    host: h,
+                    reason: e.reason,
+                    added: e.added,
+                    until: new Date(e.until).toISOString()
+                }));
+                return JSON.stringify({ count: entries.length, entries }, null, 2);
+            } catch (e: any) {
+                return `Ошибка get_blocklist: ${e?.message || e}`;
+            }
+        }
+
         return `Ошибка: неизвестный инструмент "${name}".`;
     } catch (e: any) {
         return `Ошибка выполнения ${name}: ${e.message}`;
