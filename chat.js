@@ -3013,8 +3013,9 @@ function startVersionUpdateWatch() {
 
 function init() {
     restoreKickState();   // подхватываем счётчик пинков после F5 — лишних не шлём
-    startVersionUpdateWatch();   // 5 правок накоплено → сам пишу Боссу «обновляй»
-    startUpdateWatch();   // следим за обновлениями с сервера — кнопка «Обновить штаб» мигает
+    // ⛔ АВТООБНОВЛЕНИЕ ОТКЛЮЧЕНО по приказу Босса: обновление ТОЛЬКО кнопкой «🔄 Обновить».
+    // startVersionUpdateWatch();   // авто-сообщение «обновляй» — само начинало обновление и сбрасывало работу
+    // startUpdateWatch();          // фоновая проверка сервера — из-за неё кнопка горела постоянно
     if (typeof loadVersionCounter === 'function') loadVersionCounter();   // плашка «v3.4.55 · 1/5» в шапке
     setInterval(() => { if (typeof loadVersionCounter === 'function') loadVersionCounter(); }, 60000);   // обновляем раз в минуту
     if (typeof renderAgentsGrid === 'function') renderAgentsGrid();
