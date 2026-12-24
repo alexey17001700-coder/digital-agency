@@ -8,6 +8,12 @@
   "limit": 5,
   "log": [
     {
+      "n": 23,
+      "ts": "2026-12-24T20:10:00Z",
+      "files": ["index.html", "shtab_version.json"],
+      "text": "ПОДНЯТА ВЕРСИЯ ШТАБА (приказ Босса). Причина: Босс в панели «ОБНОВЛЕНИЕ ШТАБА» видел старую запись журнала про микрофон (n=6, без поля ts) — значит в браузере крутился СТАРЫЙ chat.js, а оболочка не перезагружалась сама: shellBuild в shtab_version.json был РАВЕН SHELL_BUILD в index.html (77 = 77), условие srvShell > SHELL_BUILD никогда не срабатывало. Что сделано: shellBuild 77 → 78 (shtab_version.json) и SHELL_BUILD 77 → 78 (index.html, две точки: window.SHTAB_SHELL_BUILD стр. 308 и const SHELL_BUILD стр. 351); build 68 → 69, version 68 → 69. Теперь 78 > 77 — все клиенты принудительно перезагрузят оболочку и подтянут свежий chat.js. Файлы: index.html, shtab_version.json."
+    },
+    {
       "n": 22,
       "ts": "2026-12-24T19:23:33Z",
       "files": ["chat.js", "ui.js"],
