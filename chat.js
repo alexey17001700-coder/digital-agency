@@ -1936,7 +1936,10 @@ function stopTimerFreezeWatchdog() { if (timerFreezeWatchdog) { clearInterval(ti
    ETag). Изменился — кнопка «🔄 Обновить штаб» начинает мигать жёлтым. */
 const UPDATE_CHECK_MS = 30000;
 let updateWatchTimer = null;
-let serverBuildMark = null;
+let serverBuildMarks = {};        // файл -> отпечаток (ETag/Last-Modified/размер)
+let serverChangedFiles = [];      // [{file, when, size}] — что изменилось на сервере
+let serverChangedAt = null;       // когда обнаружено
+const UPDATE_FILES = ['chat.js', 'ui.js', 'style.css', 'app.html', 'index.html'];
 /* --- ТИХИЙ ИНДИКАТОР ОБНОВЛЕНИЯ ---
    Раньше кнопка на КАЖДУЮ правку кода меняла текст на «🔄 Обновить штаб ⬤»
    и мигала жёлтым — Босса это раздражало. Теперь текст кнопки не трогаем:
