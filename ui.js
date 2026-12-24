@@ -528,7 +528,15 @@ function openModelSettingsPanel(id, onBack) {
 window.openModelSettingsPanel = openModelSettingsPanel;
 
 function refreshShtab() {
+    /* Босс: при нажатии хочу видеть, ЧТО она увидела — какие изменения.
+       Если панель обновления доступна (chat.js загружен) — показываем её,
+       иначе обычное подтверждение. */
+    if (typeof showUpdatePanel === 'function') { showUpdatePanel(); return; }
     if (!confirm("🔄 Обновить Штаб? Страница перезагрузится.")) return;
+    doRefreshShtab();
+}
+
+function doRefreshShtab() {
     if ('caches' in window) {
         caches.keys().then(names => { for (let name of names) { if (!name.startsWith('shtab-shell-')) caches.delete(name); } });
     }
