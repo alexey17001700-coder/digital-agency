@@ -1960,35 +1960,66 @@ function findRefreshBtn() {
         return null;
     })();
 }
+/* --- ЭТАЛОН «УЖЕ ПРОСМОТРЕНО» (localStorage) ---
+   Босс: кнопка загоралась повторно на те же изменения, которые он уже видел.
+   Теперь текущее состояние файлов сохраняется как эталон shtab_seen_build.
+   Кнопка горит ТОЛЬКО если сервер отличается от эталона. */
+const SEEN_BUILD_KEY = 'shtab_seen_build';
+function _readSeenBuild() {
+    try { return JSON.parse(localStorage.getItem(SEEN_BUILD_KEY) || 'null'); } catch (e) { return null; }
+}
+function _writeSeenBuild(marks) {
+    try { localStorage.setItem(SEEN_BUILD_KEY, JSON.stringify({ marks: marks, at: Date.now() })); } catch (e) {}
+}
+function _clearUpdateGlow() {
+    const btn = findRefreshBtn();
+    if (!btn) return;
+    btn.classList.remove('needs-update');
+    if (btn.dataset.baseText) btn.innerText = btn.dataset.baseText;
+    if (btn.dataset.baseTitle) btn.title = btn.dataset.baseTitle;
+}
+/* Пометить текущее состояние сервера как просмотренное — гасит кнопку. */
+function markBuildSeen() {
+    if (serverBuildMarks && Object.keys(serverBuildMarks).length) _writeSeenBuild(serverBuildMarks);
+    _clearUpdateGlow();
+}
 async function checkServerBuild() {
     try {
         const marks = {};
-        const changed = [];
         for (const f of UPDATE_FILES) {
             try {
                 const res = await fetch(f + '?probe=' + Date.now(), { method: 'HEAD', cache: 'no-store' });
                 if (!res.ok) continue;
                 const mark = res.headers.get('etag') || res.headers.get('last-modified') || res.headers.get('content-length');
                 if (!mark) continue;
-                marks[f] = mark;
-                const prev = serverBuildMarks[f];
-                if (prev !== undefined && prev !== mark) {
-                    changed.push({
-                        file: f,
-                        when: res.headers.get('last-modified') || '',
-                        size: res.headers.get('content-length') || ''
-                    });
-                }
+                marks[f] = {
+                    mark: mark,
+                    when: res.headers.get('last-modified') || '',
+                    size: res.headers.get('content-length') || ''
+                };
             } catch (e) {}
         }
-        const first = Object.keys(serverBuildMarks).length === 0;
+        if (!Object.keys(marks).length) return;
         serverBuildMarks = marks;
-        if (first || !changed.length) return;   // первый замер — точка отсчёта
+        const seen = _readSeenBuild();
+        if (!seen || !seen.marks || !Object.keys(seen.marks).length) {
+            _writeSeenBuild(marks);   // первый запуск — эталон, кнопка НЕ горит
+            return;
+        }
+        const changed = [];
+        for (const f of Object.keys(marks)) {
+            const prev = seen.marks[f];
+            if (prev && prev.mark !== marks[f].mark) {
+                changed.push({ file: f, when: marks[f].when, size: marks[f].size });
+            }
+        }
+        if (!changed.length) { _clearUpdateGlow(); return; }   // уже видели — не горим
         serverChangedFiles = changed;
         serverChangedAt = new Date();
         const btn = findRefreshBtn();
         if (btn) {
             if (!btn.dataset.baseText) btn.dataset.baseText = btn.innerText;
+            if (!btn.dataset.baseTitle) btn.dataset.baseTitle = btn.title;
             btn.innerText = btn.dataset.baseText;   // текст кнопки не меняется
             btn.classList.add('needs-update');      // 🔥 бегущие огоньки по контуру
             btn.title = 'На сервере свежий код: ' + changed.map(c => c.file).join(', ') + ' — нажми, чтобы обновить';
