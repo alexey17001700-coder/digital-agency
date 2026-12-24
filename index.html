@@ -440,16 +440,16 @@
             // document.addEventListener('visibilitychange', function () { if (!document.hidden) check(); });
             // window.addEventListener('focus', check);
 
-            // Старый закэшированный кадр не умеет представляться. Если через 4 с от
-            // него нет метки сборки — он устарел: тихо подменяем на свежий.
-            setTimeout(function () {
-                if (frameBuild) return;
-                let fixed = '0';
-                try { fixed = sessionStorage.getItem('shtabStaleFrameFixed') || '0'; } catch (e) {}
-                if (fixed === '1') return;
-                try { sessionStorage.setItem('shtabStaleFrameFixed', '1'); } catch (e) {}
-                hotSwap(0);
-            }, 4000);
+            // ⛔ АВТО-ПОДМЕНА КАДРА ОТКЛЮЧЕНА по приказу Босса: она сама подменяла кадр
+            // (hotSwap) и сбрасывала текущую работу. Обновление — только кнопкой «🔄 Обновить».
+            // setTimeout(function () {
+            //     if (frameBuild) return;
+            //     let fixed = '0';
+            //     try { fixed = sessionStorage.getItem('shtabStaleFrameFixed') || '0'; } catch (e) {}
+            //     if (fixed === '1') return;
+            //     try { sessionStorage.setItem('shtabStaleFrameFixed', '1'); } catch (e) {}
+            //     hotSwap(0);
+            // }, 4000);
         })();
         let matrixInterval;
         function startMatrix() {
