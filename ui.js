@@ -537,6 +537,9 @@ function refreshShtab() {
 }
 
 function doRefreshShtab() {
+    /* Помечаем текущее состояние сервера как просмотренное — кнопка гаснет
+       и не загорается, пока не появится НОВОЕ изменение (эталон shtab_seen_build). */
+    if (typeof markBuildSeen === 'function') { try { markBuildSeen(); } catch (e) {} }
     if ('caches' in window) {
         caches.keys().then(names => { for (let name of names) { if (!name.startsWith('shtab-shell-')) caches.delete(name); } });
     }
