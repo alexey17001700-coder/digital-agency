@@ -2031,8 +2031,11 @@ async function checkServerBuild() {
    Босс: «при нажатии хочу видеть, что она увидела, какие изменения».
    Показываем ЧЕСТНО: 1) какие файлы изменились на сервере (время + размер),
    2) последнюю правку из журнала shtab_version.json. Кнопка — обновить сейчас. */
-function showUpdatePanel() {
+async function showUpdatePanel() {
     if (document.getElementById('updatePanel')) return;
+    /* Босс: фоновая авто-проверка отключена — собираем свежие данные прямо сейчас,
+       чтобы панель честно показала, что изменилось на сервере. */
+    if (typeof checkServerBuild === 'function') { try { await checkServerBuild(); } catch (e) {} }
     const ov = document.createElement('div');
     ov.id = 'updatePanel';
     ov.style.cssText = 'position:fixed;inset:0;z-index:99999;background:rgba(0,0,0,.72);display:flex;align-items:center;justify-content:center;padding:16px;font-family:inherit;';
