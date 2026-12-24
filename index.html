@@ -433,10 +433,12 @@
                     }
                 } catch (e) { /* нет shtab_version.json — молча живём дальше */ }
             }
-            check();
-            setInterval(check, 25000);
-            document.addEventListener('visibilitychange', function () { if (!document.hidden) check(); });
-            window.addEventListener('focus', check);
+            // ⛔ АВТООБНОВЛЕНИЕ ОТКЛЮЧЕНО по приказу Босса: оно само подменяло кадр
+            // (hotSwap) и перезагружало оболочку, сбрасывая текущую работу.
+            // Обновление теперь ТОЛЬКО вручную — кнопка «🔄 Обновить» в Штабе.
+            // check(); setInterval(check, 25000);
+            // document.addEventListener('visibilitychange', function () { if (!document.hidden) check(); });
+            // window.addEventListener('focus', check);
 
             // Старый закэшированный кадр не умеет представляться. Если через 4 с от
             // него нет метки сборки — он устарел: тихо подменяем на свежий.
