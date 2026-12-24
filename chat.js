@@ -2084,25 +2084,55 @@ function showUpdatePanel() {
     h2.style.cssText = 'font-size:11px;font-weight:700;letter-spacing:.6px;color:#8b98a5;margin:14px 0 6px;';
     box.appendChild(h2);
 
-    if (d && Array.isArray(d.log) && d.log.length) {
-        const last = d.log[d.log.length - 1];
-        const row = document.createElement('div');
-        row.style.cssText = 'display:flex;gap:8px;padding:7px 0;font-size:12px;line-height:1.35;';
-        const n = document.createElement('span');
-        n.textContent = '#' + (last.n || '?');
-        n.style.cssText = 'color:#ffd700;font-weight:700;flex:0 0 auto;';
-        const t = document.createElement('span');
-        t.textContent = last.text || '';
-        t.style.color = '#c9d6e2';
-        row.appendChild(n); row.appendChild(t);
-        box.appendChild(row);
+    /* Босс: старая запись месячной давности путала. Показываем ТОЛЬКО свежие
+       записи (не старше 24 часов) и только те, что связаны с изменившимися
+       файлами (поле files). Старые остаются в журнале, но в панель не идут. */
+    const FRESH_MS = 24 * 60 * 60 * 1000;
+    const nowMs = Date.now();
+    const changedNames = serverChangedFiles.map(c => c.file);
+    const entryTs = e => {
+        const raw = e && (e.ts || e.date || e.time);
+        if (raw === undefined || raw === null || raw === '') return null;
+        if (typeof raw === 'number') return raw < 1e12 ? raw * 1000 : raw;
+        const t = Date.parse(raw);
+        return isNaN(t) ? null : t;
+    };
+    const entryFiles = e => {
+        if (!e) return null;
+        if (Array.isArray(e.files)) return e.files;
+        if (typeof e.files === 'string' && e.files.trim()) return e.files.split(',').map(s => s.trim());
+        return null;
+    };
+    const fresh = (d && Array.isArray(d.log)) ? d.log.filter(e => {
+        const ts = entryTs(e);
+        if (ts === null || (nowMs - ts) > FRESH_MS) return false;   // старше 24ч или без метки времени
+        const fs = entryFiles(e);
+        if (fs && fs.length) return fs.some(f => changedNames.indexOf(f) !== -1);
+        return true;
+    }) : [];
+
+    if (fresh.length) {
+        fresh.slice(0, 3).forEach(last => {
+            const row = document.createElement('div');
+            row.style.cssText = 'display:flex;gap:8px;padding:7px 0;font-size:12px;line-height:1.35;border-bottom:1px solid #1d242c;';
+            const n = document.createElement('span');
+            n.textContent = '#' + (last.n || '?');
+            n.style.cssText = 'color:#ffd700;font-weight:700;flex:0 0 auto;';
+            const t = document.createElement('span');
+            t.textContent = last.text || '';
+            t.style.color = '#c9d6e2';
+            row.appendChild(n); row.appendChild(t);
+            box.appendChild(row);
+        });
         const meta = document.createElement('div');
         meta.textContent = 'Версия ' + (d.version || '--') + ' · сборка ' + (d.build || '--') + ' · правок ' + (d.edits || 0) + '/' + (d.limit || 5);
         meta.style.cssText = 'font-size:11px;color:#8b98a5;margin-top:6px;';
         box.appendChild(meta);
     } else {
         const e = document.createElement('div');
-        e.textContent = 'Журнал правок не загружен.';
+        e.textContent = (d && Array.isArray(d.log) && d.log.length)
+            ? 'Свежих записей журнала нет (старше 24 часов или не связаны с изменившимися файлами).'
+            : 'Журнал правок не загружен.';
         e.style.cssText = 'font-size:12px;color:#8b98a5;padding:6px 0;';
         box.appendChild(e);
     }
