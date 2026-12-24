@@ -1962,22 +1962,135 @@ function findRefreshBtn() {
 }
 async function checkServerBuild() {
     try {
-        const res = await fetch('chat.js?probe=' + Date.now(), { method: 'HEAD', cache: 'no-store' });
-        if (!res.ok) return;
-        const mark = res.headers.get('etag') || res.headers.get('last-modified') || res.headers.get('content-length');
-        if (!mark) return;
-        if (serverBuildMark === null) { serverBuildMark = mark; return; }   // первый замер — точка отсчёта
-        if (mark !== serverBuildMark) {
-            serverBuildMark = mark;            // отметили один раз — больше не дёргаем кнопку
-            const btn = findRefreshBtn();
-            if (btn) {
-                if (!btn.dataset.baseText) btn.dataset.baseText = btn.innerText;
-                btn.innerText = btn.dataset.baseText;   // текст кнопки не меняется
-                btn.classList.add('needs-update');      // 🔥 бегущие огоньки по контуру
-                btn.title = 'На сервере свежий код — нажми, чтобы обновить';
-            }
+        const marks = {};
+        const changed = [];
+        for (const f of UPDATE_FILES) {
+            try {
+                const res = await fetch(f + '?probe=' + Date.now(), { method: 'HEAD', cache: 'no-store' });
+                if (!res.ok) continue;
+                const mark = res.headers.get('etag') || res.headers.get('last-modified') || res.headers.get('content-length');
+                if (!mark) continue;
+                marks[f] = mark;
+                const prev = serverBuildMarks[f];
+                if (prev !== undefined && prev !== mark) {
+                    changed.push({
+                        file: f,
+                        when: res.headers.get('last-modified') || '',
+                        size: res.headers.get('content-length') || ''
+                    });
+                }
+            } catch (e) {}
+        }
+        const first = Object.keys(serverBuildMarks).length === 0;
+        serverBuildMarks = marks;
+        if (first || !changed.length) return;   // первый замер — точка отсчёта
+        serverChangedFiles = changed;
+        serverChangedAt = new Date();
+        const btn = findRefreshBtn();
+        if (btn) {
+            if (!btn.dataset.baseText) btn.dataset.baseText = btn.innerText;
+            btn.innerText = btn.dataset.baseText;   // текст кнопки не меняется
+            btn.classList.add('needs-update');      // 🔥 бегущие огоньки по контуру
+            btn.title = 'На сервере свежий код: ' + changed.map(c => c.file).join(', ') + ' — нажми, чтобы обновить';
         }
     } catch (e) {}
+}
+
+/* --- ПАНЕЛЬ ОБНОВЛЕНИЯ ---
+   Босс: «при нажатии хочу видеть, что она увидела, какие изменения».
+   Показываем ЧЕСТНО: 1) какие файлы изменились на сервере (время + размер),
+   2) последнюю правку из журнала shtab_version.json. Кнопка — обновить сейчас. */
+function showUpdatePanel() {
+    if (document.getElementById('updatePanel')) return;
+    const ov = document.createElement('div');
+    ov.id = 'updatePanel';
+    ov.style.cssText = 'position:fixed;inset:0;z-index:99999;background:rgba(0,0,0,.72);display:flex;align-items:center;justify-content:center;padding:16px;font-family:inherit;';
+    const box = document.createElement('div');
+    box.style.cssText = 'width:100%;max-width:360px;background:#101418;border:1px solid #2a333d;border-radius:14px;padding:18px;color:#e6edf3;box-shadow:0 12px 40px rgba(0,0,0,.6);max-height:85vh;overflow-y:auto;';
+
+    const title = document.createElement('div');
+    title.textContent = '🔄 ОБНОВЛЕНИЕ ШТАБА';
+    title.style.cssText = 'font-size:15px;font-weight:700;letter-spacing:.5px;margin-bottom:12px;';
+    box.appendChild(title);
+
+    const h1 = document.createElement('div');
+    h1.textContent = '🔥 ЧТО ИЗМЕНИЛОСЬ НА СЕРВЕРЕ';
+    h1.style.cssText = 'font-size:11px;font-weight:700;letter-spacing:.6px;color:#8b98a5;margin:4px 0 6px;';
+    box.appendChild(h1);
+
+    if (serverChangedFiles.length) {
+        serverChangedFiles.forEach(c => {
+            const row = document.createElement('div');
+            row.style.cssText = 'display:flex;justify-content:space-between;gap:10px;padding:8px 0;border-bottom:1px solid #1d242c;font-size:12px;';
+            const l = document.createElement('span');
+            l.textContent = '📄 ' + c.file;
+            l.style.cssText = 'color:#ffd700;font-weight:700;';
+            const r = document.createElement('span');
+            const parts = [];
+            if (c.when) parts.push(c.when);
+            if (c.size) parts.push(c.size + ' б');
+            r.textContent = parts.join(' · ') || 'изменён';
+            r.style.cssText = 'color:#8b98a5;text-align:right;';
+            row.appendChild(l); row.appendChild(r);
+            box.appendChild(row);
+        });
+        if (serverChangedAt) {
+            const t = document.createElement('div');
+            t.textContent = '⏱ Обнаружено: ' + serverChangedAt.toLocaleTimeString();
+            t.style.cssText = 'font-size:11px;color:#8b98a5;margin-top:6px;';
+            box.appendChild(t);
+        }
+    } else {
+        const e = document.createElement('div');
+        e.textContent = 'Изменений на сервере не замечено — можно просто перезагрузить.';
+        e.style.cssText = 'font-size:12px;color:#8b98a5;padding:6px 0;';
+        box.appendChild(e);
+    }
+
+    const d = (typeof __versionData !== 'undefined') ? __versionData : null;
+    const h2 = document.createElement('div');
+    h2.textContent = '📝 ПОСЛЕДНЯЯ ПРАВКА (журнал)';
+    h2.style.cssText = 'font-size:11px;font-weight:700;letter-spacing:.6px;color:#8b98a5;margin:14px 0 6px;';
+    box.appendChild(h2);
+
+    if (d && Array.isArray(d.log) && d.log.length) {
+        const last = d.log[d.log.length - 1];
+        const row = document.createElement('div');
+        row.style.cssText = 'display:flex;gap:8px;padding:7px 0;font-size:12px;line-height:1.35;';
+        const n = document.createElement('span');
+        n.textContent = '#' + (last.n || '?');
+        n.style.cssText = 'color:#ffd700;font-weight:700;flex:0 0 auto;';
+        const t = document.createElement('span');
+        t.textContent = last.text || '';
+        t.style.color = '#c9d6e2';
+        row.appendChild(n); row.appendChild(t);
+        box.appendChild(row);
+        const meta = document.createElement('div');
+        meta.textContent = 'Версия ' + (d.version || '--') + ' · сборка ' + (d.build || '--') + ' · правок ' + (d.edits || 0) + '/' + (d.limit || 5);
+        meta.style.cssText = 'font-size:11px;color:#8b98a5;margin-top:6px;';
+        box.appendChild(meta);
+    } else {
+        const e = document.createElement('div');
+        e.textContent = 'Журнал правок не загружен.';
+        e.style.cssText = 'font-size:12px;color:#8b98a5;padding:6px 0;';
+        box.appendChild(e);
+    }
+
+    const go = document.createElement('button');
+    go.textContent = '🔄 ОБНОВИТЬ СЕЙЧАС';
+    go.style.cssText = 'width:100%;padding:11px;margin-top:14px;border:1px solid #ffd700;border-radius:8px;background:rgba(255,215,0,.12);color:#ffd700;font-size:13px;font-weight:700;cursor:pointer;';
+    go.onclick = () => { ov.remove(); if (typeof doRefreshShtab === 'function') doRefreshShtab(); };
+    box.appendChild(go);
+
+    const close = document.createElement('button');
+    close.textContent = 'ЗАКРЫТЬ';
+    close.style.cssText = 'width:100%;padding:9px;margin-top:8px;border:1px solid #2a333d;border-radius:8px;background:transparent;color:#8b98a5;font-size:13px;cursor:pointer;';
+    close.onclick = () => ov.remove();
+    box.appendChild(close);
+
+    ov.appendChild(box);
+    ov.addEventListener('click', e => { if (e.target === ov) ov.remove(); });
+    document.body.appendChild(ov);
 }
 function startUpdateWatch() { stopUpdateWatch(); checkServerBuild(); updateWatchTimer = setInterval(checkServerBuild, UPDATE_CHECK_MS); }
 
