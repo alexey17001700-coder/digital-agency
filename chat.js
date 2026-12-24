@@ -2013,17 +2013,11 @@ async function checkServerBuild() {
                 changed.push({ file: f, when: marks[f].when, size: marks[f].size });
             }
         }
-        if (!changed.length) { _clearUpdateGlow(); return; }   // уже видели — не горим
+        /* Босс: кнопка горела постоянно — авто-подсветку убрали.
+           Данные об изменениях собираем всегда (для панели), кнопка не мигает. */
         serverChangedFiles = changed;
         serverChangedAt = new Date();
-        const btn = findRefreshBtn();
-        if (btn) {
-            if (!btn.dataset.baseText) btn.dataset.baseText = btn.innerText;
-            if (!btn.dataset.baseTitle) btn.dataset.baseTitle = btn.title;
-            btn.innerText = btn.dataset.baseText;   // текст кнопки не меняется
-            btn.classList.add('needs-update');      // 🔥 бегущие огоньки по контуру
-            btn.title = 'На сервере свежий код: ' + changed.map(c => c.file).join(', ') + ' — нажми, чтобы обновить';
-        }
+        _clearUpdateGlow();
     } catch (e) {}
 }
 
