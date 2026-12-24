@@ -1936,7 +1936,7 @@ function stopTimerFreezeWatchdog() { if (timerFreezeWatchdog) { clearInterval(ti
    ETag). Изменился — кнопка «🔄 Обновить штаб» начинает мигать жёлтым. */
 const UPDATE_CHECK_MS = 30000;
 let updateWatchTimer = null;
-let serverBuildMarks = {};        // файл -> отпечаток (ETag/Last-Modified/размер)
+let serverBuildMarks = {};        // файл -> {mark, when, size} — отпечаток сервера
 let serverChangedFiles = [];      // [{file, when, size}] — что изменилось на сервере
 let serverChangedAt = null;       // когда обнаружено
 const UPDATE_FILES = ['chat.js', 'ui.js', 'style.css', 'app.html', 'index.html'];
