@@ -94,10 +94,11 @@
 - `manifest.json`
 - `sw.js`
 
-## 5. window_calc — КАЛЬКУЛЯТОР ОКОН (Flutter, ПРИВАТНЫЙ, ЗАЩИЩЁН)
+## 5. window_calc — КАЛЬКУЛЯТОР ОКОН (Flutter, ЗАЩИЩЁН — не трогать без приказа)
 - `CHANGELOG.md`
 - `WINDOW_CALC_MAP.md` — карта проекта
 - `WINDOW_CALC_RULES.md` — правила проекта
+- `_TASKS.json` — очередь задач
 - `index.html`
 - `pubspec.yaml`
 
