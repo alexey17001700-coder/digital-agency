@@ -257,6 +257,74 @@
 
 ## 28. card_game — КАРТОЧНАЯ ИГРА
 - `README.md`
+- `index.html`
+- `style.css`
+
+## 29. wood_calc — КАЛЬКУЛЯТОР ДРОВ (зелёный)
+- `README.md`
+- `index.html`
+
+## 30. window_hardware_scheme — СХЕМА ОКОННОЙ ФУРНИТУРЫ
+- `README.md`
+- `index.html`
+
+## 31. kalina2-hud — HUD «КАЛИНА-2»
+- `README.md`
+- `index.html`
+- `preview.svg`
+
+## 32. tg_bot_console — КОНСОЛЬ ТЕЛЕГРАМ-БОТА
+- `README.md`
+- `app.js`
+- `index.html`
+- `style.css`
+
+## 33. lords_mobile_helper — ПОМОЩНИК LORDS MOBILE
+- `README.md`
+- `index.html`
+
+## 34. lords_mobile — БАЗА ЗНАНИЙ LORDS MOBILE (ПРИВАТНЫЙ)
+26 файлов: `LORDS_MOBILE.md`, `README.md` + 25 глав `00_ОБЩЕЕ.md` … `24_ФАЛАНГИ.md`
+(АТК, бастионы, герои, монстры, формулы, прокачка, журнал, колизей, артефакты, фамильяры, исследования, замок/здания, экипировка, гильдия/ивенты, кампания, КВК, Т5-войска, защита замка, таланты, арены, гильд-ивенты 2, камни/сигилы, валюты/экономика, фаланги)
+
+## 35. mobile_app — МОБИЛЬНОЕ ПРИЛОЖЕНИЕ
+- `README.md`
+- `index.html`
+- `script.js`
+- `style.css`
+
+## 36. shtab_aquarium — АКВАРИУМ ШТАБА
+- `README.md`
+- `index.html`
+- `script.js`
+- `style.css`
+
+## 37. shtab_rain — ДОЖДЬ ШТАБА
+- `README.md`
+- `index.html`
+- `script.js`
+- `style.css`
+
+## 38. aquarium_fish — РЫБКИ (с рекордером)
+- `README.md`
+- `index.html`
+- `recorder.js`
+- `version.json`
+
+## 39. aquarium-fish — РЫБКИ (дубль, без version.json)
+- `README.md`
+- `index.html`
+- `recorder.js`
+
+## 40. shtab_test_app — ТЕСТОВОЕ ПРИЛОЖЕНИЕ ШТАБА
+- `README.md`
+- `index.html`
+- `script.js`
+- `style.css`
+
+## 41. device_probe — ЗОНД УСТРОЙСТВА (Flutter)
+- `README.md`
+- `pubspec.yaml`
 
 ---
 
