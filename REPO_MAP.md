@@ -287,11 +287,8 @@
 26 файлов: `LORDS_MOBILE.md`, `README.md` + 25 глав `00_ОБЩЕЕ.md` … `24_ФАЛАНГИ.md`
 (АТК, бастионы, герои, монстры, формулы, прокачка, журнал, колизей, артефакты, фамильяры, исследования, замок/здания, экипировка, гильдия/ивенты, кампания, КВК, Т5-войска, защита замка, таланты, арены, гильд-ивенты 2, камни/сигилы, валюты/экономика, фаланги)
 
-## 35. mobile_app — МОБИЛЬНОЕ ПРИЛОЖЕНИЕ
-- `README.md`
-- `index.html`
-- `script.js`
-- `style.css`
+## 35. mobile_app — МОБИЛЬНОЕ ПРИЛОЖЕНИЕ (Vite)
+13 файлов: `AGENTS.md`, `BUILD_ERROR.md`, `DIST_MANIFEST.md`, `SMOKE_ERROR.md`, `SMOKE_OK.md`, `STATUS.md`, `index.html`, `package.json`, `vite.config.js`, `preview.png`, `preview-bottom.png`, `preview-console.txt`, `README.md`
 
 ## 36. shtab_aquarium — АКВАРИУМ ШТАБА
 - `README.md`
