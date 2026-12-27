@@ -5,6 +5,9 @@ const REPO_NAME = Deno.env.get("GITHUB_REPO") || "digital-agency";
 
 const ZVENO_URL = "https://api.zveno.ai/v1/chat/completions";
 const ZVENO_MODEL = "deepseek/deepseek-v4.1-flash";
+/* 🅱️ ZVENO-CODER — ВТОРОЙ КАНАЛ ZVENO (приказ Босса).
+   Та же ручка и тот же серверный ключ ZVENO_API_KEY, но модель другая. */
+const ZVENO_MODEL_CODER = "deepseek/deepseek-v4.1-flash-1214";
 
 // =========================================
 // КАНАЛЫ ШТАБА
