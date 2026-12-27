@@ -76,6 +76,8 @@
 
 **Папка `backup/` (55 файлов):** полная копия проекта + убранные из корня `PROMPT_BOSS.md`, `SYSTEM_PROMPT.md`, `TASKS_CLEANUP.md`, `probe_test.html`, `test1.js`. **Не трогать.**
 
+**Каналы ИИ (chat.js + main.ts):** 🅰️ Архитектор (Zveno, `deepseek/deepseek-v4.1-flash`) · 🅱️ Zveno-coder (Zveno, `deepseek/deepseek-v4.1-flash-1214`) · 🟣 GigaChat-2-Max. Ключ Zveno — `ZVENO_API_KEY` на сервере, в коде не хранится.
+
 ## 2. nexus_chat — ЧАТ
 - `CHAT_AI_GUIDE.md` — устройство чата (память)
 - `README.md`
