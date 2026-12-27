@@ -76,4 +76,4 @@ else
 fi
 
 echo "🏢 Штаб запускается на порту 8000 (озвучка включена)..."
-exec deno run --allow-net --allow-env --allow-read --allow-run --allow-write --watch main.ts
+exec deno run --allow-net --allow-env --allow-read --allow-run --allow-write --watch --env-file=.env main.ts
