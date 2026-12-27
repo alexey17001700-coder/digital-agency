@@ -3100,6 +3100,7 @@ function init() {
         });
     }
     if (typeof applyGigaChatButton === 'function') applyGigaChatButton();   // кнопка 🟣 GigaChat показывает сохранённый выбор
+    if (typeof applyZvenoCoderButton === 'function') applyZvenoCoderButton(); // 🅱️ Zveno-coder: своя кнопка, своё состояние
     /* ⚡ ДУЭТ УДАЛЁН — кнопки и её состояния в панели режимов больше нет */
     if (typeof ensureVisionButton === 'function') ensureVisionButton();     // 👁 кнопка «Зрение» — проверка картинок
     if (typeof applyArchitectButton === 'function') applyArchitectButton(); // 🅰️ Архитектор: своя кнопка, своё состояние
