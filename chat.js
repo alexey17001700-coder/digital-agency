@@ -375,6 +375,51 @@ function toggleGigaChat() {
 window.toggleGigaChat = toggleGigaChat;
 window.applyGigaChatButton = applyGigaChatButton;
 
+/* =========================================
+   🅱️ КНОПКА «ZVENO-CODER» — ВТОРОЙ КАНАЛ ZVENO
+   Та же ручка и тот же серверный ключ ZVENO_API_KEY, но модель
+   deepseek/deepseek-v4.1-flash-1214. Своя кнопка вкл/выкл.
+   ========================================= */
+function isZvenoCoderActive() { return selectedAIModel === 'zveno-coder'; }
+function updateZvenoCoderButtonVisual() {
+    const b = document.getElementById('btnZvenoCoder');
+    if (!b) return;
+    if (isZvenoCoderActive()) {
+        b.classList.add('active', 'mode-on');
+        b.innerText = '🅱️ Zveno-coder: ВКЛ';
+        b.style.borderColor = '#00ffaa';
+        b.style.color = '#00ffaa';
+        b.style.background = 'rgba(0,255,170,.14)';
+    } else {
+        b.classList.remove('active', 'mode-on');
+        b.innerText = '🅱️ Zveno-coder';
+        b.style.borderColor = '#00ffaa';
+        b.style.color = '#00ffaa';
+        b.style.background = '';
+    }
+}
+function applyZvenoCoderButton() {
+    updateZvenoCoderButtonVisual();
+    if (typeof applyAIModelButton === 'function') { try { applyAIModelButton(); } catch (e) {} }
+    if (typeof applyFreeModelButton === 'function') { try { applyFreeModelButton(); } catch (e) {} }
+}
+function toggleZvenoCoder() {
+    if (isZvenoCoderActive()) {
+        /* Возврат на прежнюю модель. Если её больше нет — честно встаём на разрешённую. */
+        const prev = localStorage.getItem('shtabAIModelBeforeCoder') || 'gigachat';
+        selectedAIModel = AI_MODELS.some(m => m.id === prev) ? prev : firstFreeId();
+        renderMessage('🅱️ *[Zveno-coder выключен — вернул прежнюю модель]*', 'director', 'Оркестратор');
+    } else {
+        localStorage.setItem('shtabAIModelBeforeCoder', selectedAIModel);
+        selectedAIModel = 'zveno-coder';
+        renderMessage('🅱️ *[Zveno-coder включён — следующие ответы идут через Zveno, модель deepseek-v4.1-flash-1214]*', 'director', 'Оркестратор');
+    }
+    try { localStorage.setItem('shtabAIModel', selectedAIModel); } catch (e) {}
+    applyZvenoCoderButton();
+}
+window.toggleZvenoCoder = toggleZvenoCoder;
+window.applyZvenoCoderButton = applyZvenoCoderButton;
+
 /* ❗ КНОПКА «🟠 ERNIE» УБРАНА (приказ Босса): бесплатные модели через шлюз
    Zveno больше не используются. В Штабе строго ДВА канала: 🅰️ Zveno и 🟣 GigaChat. */
 
