@@ -120,6 +120,9 @@ const AI_MODELS_DEFAULT = [
     /* 🅰️ АРХИТЕКТОР — ОТДЕЛЬНЫЙ КАНАЛ. exclusive: true — автоподбор и
        автосмена моделей его НЕ трогают. Вход только через кнопку 🅰️. */
     { id: 'zveno',    label: 'Архитектор (Zveno)', color: '#00e5ff', text: '#000', exclusive: true },
+    /* 🅱️ ZVENO-CODER — ВТОРОЙ КАНАЛ ZVENO (приказ Босса): та же ручка и тот же
+       серверный ключ ZVENO_API_KEY, но модель deepseek-v4.1-flash-1214. */
+    { id: 'zveno-coder', label: 'Zveno-coder', color: '#00ffaa', text: '#000', exclusive: true },
     { id: 'gigachat', label: 'GigaChat',  color: '#7B61FF', text: '#fff' }
     /* ❗ КАНАЛ ERNIE УБРАН (приказ Босса): бесплатные модели через шлюз Zveno
        больше не используются. В Штабе строго ДВА канала. */
