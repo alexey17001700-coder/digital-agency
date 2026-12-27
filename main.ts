@@ -2061,9 +2061,11 @@ async function callZvenoAI(messages: any[], userKeys: any = {}, isBoss: boolean 
     if (!apiKey) throw new Error("ZVENO_API_KEY не задан на сервере (/root/.env)");
 
     const codeWord = String((userKeys && (userKeys.architectKey || userKeys.zveno)) || "").trim();
-    zlog(`[ZVENO] канал Архитектора, модель ${ZVENO_MODEL}, ключ: серверный${codeWord ? ` (кодовое слово: ${ZVENO_CODE_WORD && codeWord.toLowerCase() === ZVENO_CODE_WORD ? "верное" : "иное"})` : ""}`);
 
-    const activeModel = ZVENO_MODEL;
+    /* 🅱️ ZVENO-CODER — второй канал Zveno: та же ручка, тот же серверный
+       ключ ZVENO_API_KEY, но модель deepseek/deepseek-v4.1-flash-1214. */
+    const activeModel = (reqModel === "zveno-coder") ? ZVENO_MODEL_CODER : ZVENO_MODEL;
+    zlog(`[ZVENO] канал Архитектора, модель ${activeModel}, ключ: серверный${codeWord ? ` (кодовое слово: ${ZVENO_CODE_WORD && codeWord.toLowerCase() === ZVENO_CODE_WORD ? "верное" : "иное"})` : ""}`);
     const activeTools: any[] = TOOLS;
     const currentMessages = JSON.parse(JSON.stringify(messages));
     let weatherCard = "";
