@@ -8,6 +8,12 @@
   "limit": 5,
   "log": [
     {
+      "n": 26,
+      "ts": "2026-12-25T12:00:00Z",
+      "files": ["chat.js", "app.html", "ui.js", "main.ts", "sw.js", "shtab_version.json"],
+      "text": "НОВЫЙ КАНАЛ «Zveno-coder» (приказ Босса). Добавлен второй канал Zveno с моделью deepseek/deepseek-v4.1-flash-1214 — ключ тот же, серверный ZVENO_API_KEY. main.ts: константа ZVENO_MODEL_CODER (стр. 10), в callZvenoAI активная модель выбирается по reqModel (стр. 2067). chat.js: канал в AI_MODELS_DEFAULT (стр. 125), версия списка поднята (стр. 133), метка ответа (стр. 154), кнопка вкл/выкл toggleZvenoCoder (стр. 383–421). app.html: кнопка 🅱️ Zveno-coder (стр. 484). ui.js: секция канала в панели (стр. 168–180). Причина, почему кнопка не появлялась: service worker (sw.js) отдавал старый chat.js из кэша — CACHE поднят shtab-shell-v1 → v2, клиент подтянет свежие chat.js/app.html. build 70 → 71, version 71 → 72, edits 7 → 8."
+    },
+    {
       "n": 25,
       "ts": "2026-12-24T21:10:00Z",
       "files": ["chat.js", "index.html", "shtab_version.json"],
