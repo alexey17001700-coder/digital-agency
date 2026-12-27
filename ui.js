@@ -165,14 +165,19 @@ function openAIModelPanel() {
     if (zInfo) box.appendChild(modelRow(zInfo));
     else hint('Канал Архитектора не загружен.');
 
+    const cInfo = (typeof AI_MODELS !== 'undefined') ? AI_MODELS.find(m => m && m.id === 'zveno-coder') : null;
+    section('🅱️ ZVENO-CODER — ключ серверный (ZVENO_API_KEY)', '#00ffaa');
+    if (cInfo) box.appendChild(modelRow(cInfo));
+    else hint('Канал Zveno-coder не загружен.');
+
     const gInfo = (typeof AI_MODELS !== 'undefined') ? AI_MODELS.find(m => m && m.id === 'gigachat') : null;
     section('🟣 GIGACHAT (СБЕР) — свой ключ или серверный', '#7B61FF');
     if (gInfo) box.appendChild(modelRow(gInfo));
     else hint('Канал GigaChat не загружен.');
 
     /* ❗ КАНАЛ ERNIE УБРАН (приказ Босса): бесплатные модели через шлюз Zveno
-       больше не используются. В Штабе строго ДВА канала. */
-    hint('Два канала: 🅰️ Архитектор и 🟣 GigaChat.');
+       больше не используются. В Штабе ТРИ канала. */
+    hint('Три канала: 🅰️ Архитектор, 🅱️ Zveno-coder и 🟣 GigaChat.');
 
     const close = document.createElement('button');
     close.textContent = 'ЗАКРЫТЬ';
